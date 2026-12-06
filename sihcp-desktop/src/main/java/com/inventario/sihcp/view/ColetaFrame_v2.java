@@ -123,8 +123,7 @@ public class ColetaFrame_v2 extends JFrame {
     private Long ultimaDigitacao;
     
     // Timers para animações visuais
-    private Timer timerAnimacaoAtual;
-    private Timer timerTextoAtual;
+    private com.inventario.sihcp.view.coleta.ColetaFeedbackAnimator feedbackAnimator;
 
     public ColetaFrame_v2() {
         this(null, null); // Chama o construtor com usuário e mainFrame null para compatibilidade
@@ -2718,268 +2717,45 @@ public class ColetaFrame_v2 extends JFrame {
         return usuarioLogado.getId();
     }
 
-    /**
-     * Cancela animações visuais em andamento para evitar conflitos de cores
-     */
+    private com.inventario.sihcp.view.coleta.ColetaFeedbackAnimator getFeedbackAnimator() {
+        if (feedbackAnimator == null) {
+            feedbackAnimator = new com.inventario.sihcp.view.coleta.ColetaFeedbackAnimator(
+                    panelInfoItem,
+                    lblResumoSala,
+                    () -> {
+                        Sala salaAtual = (Sala) comboSalas.getSelectedItem();
+                        return salaAtual != null
+                                ? String.format("Coletando em: %s", salaAtual.getIdentificacaoCompleta())
+                                : "Selecione uma sala para iniciar a coleta";
+                    });
+        }
+        return feedbackAnimator;
+    }
+
     private void cancelarAnimacoesAnteriores() {
-        if (timerAnimacaoAtual != null && timerAnimacaoAtual.isRunning()) {
-            timerAnimacaoAtual.stop();
+        if (feedbackAnimator != null) {
+            feedbackAnimator.cancelarAnimacoes();
         }
-        if (timerTextoAtual != null && timerTextoAtual.isRunning()) {
-            timerTextoAtual.stop();
-        }
-        // Restaurar cores padrão imediatamente
-        panelInfoItem.setBackground(Color.WHITE);
-        lblResumoSala.setForeground(new Color(100, 100, 100));
-        lblResumoSala.setFont(new Font("Segoe UI", Font.PLAIN, 12));
     }
 
-    /**
-     * Adiciona animação de clique (pulse) a um botão
-     * O botão "encolhe" brevemente e muda de cor quando pressionado para dar feedback visual
-     */
     private void adicionarAnimacaoClique(JButton botao, Color corBase) {
-        Color corPressionado = corBase.darker(); // Cor mais escura quando pressionado
-        
-        botao.addMouseListener(new java.awt.event.MouseAdapter() {
-            @Override
-            public void mousePressed(java.awt.event.MouseEvent e) {
-                if (botao.isEnabled()) {
-                    // Efeito de "pressionar" - diminuir tamanho e escurecer cor
-                    Dimension tamanhoOriginal = botao.getPreferredSize();
-                    botao.setPreferredSize(new Dimension(
-                        tamanhoOriginal.width - 4, 
-                        tamanhoOriginal.height - 2));
-                    botao.setBackground(corPressionado);
-                    botao.revalidate();
-                    botao.repaint();
-                }
-            }
-            
-            @Override
-            public void mouseReleased(java.awt.event.MouseEvent e) {
-                if (botao.isEnabled()) {
-                    // Restaurar tamanho e cor original
-                    botao.setPreferredSize(new Dimension(200, 45));
-                    botao.setBackground(corBase);
-                    botao.revalidate();
-                    botao.repaint();
-                }
-            }
-        });
+        com.inventario.sihcp.view.coleta.ColetaFeedbackAnimator.adicionarAnimacaoClique(botao, corBase);
     }
 
-    /**
-     * Anima o botão Registrar com efeito de pulse (pulsar) e mudança de cor
-     * Usado quando o botão é clicado ou ativado via atalho F4
-     */
     private void animarBotaoRegistrar() {
-        if (btnColetar == null || !btnColetar.isEnabled()) return;
-        
-        // Cores para animação
-        final Color corOriginal = new Color(46, 204, 113); // Verde original
-        final Color corPressionado = new Color(39, 174, 96); // Verde mais escuro
-        final Color corDestaque = new Color(88, 214, 141); // Verde mais claro
-        
-        // Salvar tamanho original
-        final Dimension tamanhoOriginal = new Dimension(200, 45);
-        
-        // Criar animação de pulse com mudança de cor
-        Timer timerPulse = new Timer(60, null);
-        final int[] fase = {0};
-        
-        timerPulse.addActionListener(e -> {
-            switch (fase[0]) {
-                case 0 -> {
-                    // Encolher e escurecer
-                    btnColetar.setPreferredSize(new Dimension(192, 41));
-                    btnColetar.setBackground(corPressionado);
-                    btnColetar.revalidate();
-                    btnColetar.repaint();
-                }
-                case 1 -> {
-                    // Expandir e clarear
-                    btnColetar.setPreferredSize(new Dimension(208, 49));
-                    btnColetar.setBackground(corDestaque);
-                    btnColetar.revalidate();
-                    btnColetar.repaint();
-                }
-                case 2 -> {
-                    // Voltar ao tamanho e cor original
-                    btnColetar.setPreferredSize(tamanhoOriginal);
-                    btnColetar.setBackground(corOriginal);
-                    btnColetar.revalidate();
-                    btnColetar.repaint();
-                    timerPulse.stop();
-                }
-            }
-            fase[0]++;
-        });
-        
-        timerPulse.start();
+        com.inventario.sihcp.view.coleta.ColetaFeedbackAnimator.animarBotaoRegistrar(btnColetar);
     }
 
-    /**
-     * Mostra feedback visual de sucesso ao registrar um item
-     * Pisca o painel de informações em verde para indicar sucesso
-     */
     private void mostrarFeedbackVisualSucesso() {
-        // Cancelar animações anteriores para evitar conflito de cores
-        cancelarAnimacoesAnteriores();
-
-        // Salvar cor original
-        Color corOriginal = Color.WHITE;
-        Color corSucesso = new Color(46, 204, 113, 100); // Verde com transparência
-
-        // Criar animação de piscar
-        timerAnimacaoAtual = new Timer(100, null);
-        final int[] contador = { 0 };
-
-        timerAnimacaoAtual.addActionListener(e -> {
-            if (contador[0] % 2 == 0) {
-                panelInfoItem.setBackground(corSucesso);
-                lblResumoSala.setForeground(new Color(0, 150, 0));
-                lblResumoSala.setFont(new Font("Segoe UI", Font.BOLD, 13));
-            } else {
-                panelInfoItem.setBackground(corOriginal);
-                lblResumoSala.setForeground(new Color(100, 100, 100));
-                lblResumoSala.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-            }
-
-            contador[0]++;
-
-            // Parar após 3 piscadas (6 mudanças)
-            if (contador[0] >= 6) {
-                timerAnimacaoAtual.stop();
-                panelInfoItem.setBackground(corOriginal);
-                lblResumoSala.setForeground(new Color(100, 100, 100));
-                lblResumoSala.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-            }
-        });
-
-        timerAnimacaoAtual.start();
-
-        // Mostrar mensagem temporária no label de resumo
-        Sala salaAtual = (Sala) comboSalas.getSelectedItem();
-        String textoOriginal = salaAtual != null 
-            ? String.format("Coletando em: %s", salaAtual.getIdentificacaoCompleta())
-            : "Selecione uma sala para iniciar a coleta";
-        lblResumoSala.setText("✅ Item registrado com sucesso!");
-        lblResumoSala.setForeground(new Color(46, 204, 113));
-
-        // Restaurar texto original após 2 segundos
-        timerTextoAtual = new Timer(2000, e -> {
-            lblResumoSala.setText(textoOriginal);
-            lblResumoSala.setForeground(new Color(100, 100, 100));
-        });
-        timerTextoAtual.setRepeats(false);
-        timerTextoAtual.start();
+        getFeedbackAnimator().mostrarSucesso();
     }
 
-    /**
-     * Mostra feedback visual de erro
-     * Pisca o painel em vermelho e mostra mensagem
-     */
     private void mostrarFeedbackVisualErro(String mensagem) {
-        // Cancelar animações anteriores para evitar conflito de cores
-        cancelarAnimacoesAnteriores();
-
-        // Salvar cor original
-        Color corOriginal = Color.WHITE;
-        Color corErro = new Color(231, 76, 60, 100); // Vermelho com transparência
-
-        // Criar animação de piscar
-        timerAnimacaoAtual = new Timer(100, null);
-        final int[] contador = { 0 };
-
-        timerAnimacaoAtual.addActionListener(e -> {
-            if (contador[0] % 2 == 0) {
-                panelInfoItem.setBackground(corErro);
-            } else {
-                panelInfoItem.setBackground(corOriginal);
-            }
-
-            contador[0]++;
-
-            // Parar após 3 piscadas (6 mudanças)
-            if (contador[0] >= 6) {
-                timerAnimacaoAtual.stop();
-                panelInfoItem.setBackground(corOriginal);
-            }
-        });
-
-        timerAnimacaoAtual.start();
-
-        // Mostrar mensagem temporária no label de resumo
-        Sala salaAtual = (Sala) comboSalas.getSelectedItem();
-        String textoOriginal = salaAtual != null 
-            ? String.format("Coletando em: %s", salaAtual.getIdentificacaoCompleta())
-            : "Selecione uma sala para iniciar a coleta";
-        lblResumoSala.setText("❌ " + mensagem);
-        lblResumoSala.setForeground(new Color(231, 76, 60));
-        lblResumoSala.setFont(new Font("Segoe UI", Font.BOLD, 13));
-
-        // Restaurar texto original após 3 segundos
-        timerTextoAtual = new Timer(3000, e -> {
-            lblResumoSala.setText(textoOriginal);
-            lblResumoSala.setForeground(new Color(100, 100, 100));
-            lblResumoSala.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-        });
-        timerTextoAtual.setRepeats(false);
-        timerTextoAtual.start();
+        getFeedbackAnimator().mostrarErro(mensagem);
     }
 
-    /**
-     * Mostra feedback visual de aviso
-     * Pisca o painel em amarelo e mostra mensagem
-     */
     private void mostrarFeedbackVisualAviso(String mensagem) {
-        // Cancelar animações anteriores para evitar conflito de cores
-        cancelarAnimacoesAnteriores();
-
-        // Salvar cor original
-        Color corOriginal = Color.WHITE;
-        Color corAviso = new Color(241, 196, 15, 100); // Amarelo com transparência
-
-        // Criar animação de piscar
-        timerAnimacaoAtual = new Timer(100, null);
-        final int[] contador = { 0 };
-
-        timerAnimacaoAtual.addActionListener(e -> {
-            if (contador[0] % 2 == 0) {
-                panelInfoItem.setBackground(corAviso);
-            } else {
-                panelInfoItem.setBackground(corOriginal);
-            }
-
-            contador[0]++;
-
-            // Parar após 3 piscadas (6 mudanças)
-            if (contador[0] >= 6) {
-                timerAnimacaoAtual.stop();
-                panelInfoItem.setBackground(corOriginal);
-            }
-        });
-
-        timerAnimacaoAtual.start();
-
-        // Mostrar mensagem temporária no label de resumo
-        Sala salaAtual = (Sala) comboSalas.getSelectedItem();
-        String textoOriginal = salaAtual != null 
-            ? String.format("Coletando em: %s", salaAtual.getIdentificacaoCompleta())
-            : "Selecione uma sala para iniciar a coleta";
-        lblResumoSala.setText("⚠️ " + mensagem);
-        lblResumoSala.setForeground(new Color(241, 196, 15));
-        lblResumoSala.setFont(new Font("Segoe UI", Font.BOLD, 13));
-
-        // Restaurar texto original após 3 segundos
-        timerTextoAtual = new Timer(3000, e -> {
-            lblResumoSala.setText(textoOriginal);
-            lblResumoSala.setForeground(new Color(100, 100, 100));
-            lblResumoSala.setFont(new Font("Segoe UI", Font.PLAIN, 12));
-        });
-        timerTextoAtual.setRepeats(false);
-        timerTextoAtual.start();
+        getFeedbackAnimator().mostrarAviso(mensagem);
     }
 
     /**

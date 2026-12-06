@@ -1,5 +1,7 @@
 package com.inventario.sihcp.offline;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.inventario.sihcp.util.DatabaseConnection;
 import java.sql.*;
 import java.time.LocalDateTime;
@@ -19,6 +21,8 @@ import java.util.logging.Level;
 public class DataSynchronizer {
     
     private static final Logger LOGGER = Logger.getLogger(DataSynchronizer.class.getName());
+    private static final ObjectMapper JSON_MAPPER = new ObjectMapper();
+    private static final TypeReference<Map<String, Object>> MAP_TYPE_REF = new TypeReference<>() {};
     // Formatação de datas centralizada em DateFormatUtils
     
     private final OfflineDAO offlineDAO;
@@ -1604,216 +1608,13 @@ public class DataSynchronizer {
     }
     
     /**
-     * Verifica a integridade dos dados importados
+     * Verifica a integridade dos dados importados, delegando para {@link OfflineIntegrityChecker}.
+     *
      * @return Relatório de integridade
-     * @throws SQLException
+     * @throws SQLException em caso de erro de leitura no SQLite
      */
-    public IntegrityReport verificarIntegridadeDados() throws SQLException {
-        IntegrityReport report = new IntegrityReport();
-        
-        try (Connection conn = SQLiteConnection.getInstance().getConnection()) {
-            
-            // Verifica se as tabelas essenciais têm dados
-            report.campusCount = contarRegistros(conn, "local_campus");
-            report.setoresCount = contarRegistros(conn, "local_setor");
-            report.salasCount = contarRegistros(conn, "local_sala");
-            report.usuariosCount = contarRegistros(conn, "local_usuario");
-            report.patrimoniosCount = contarRegistros(conn, "local_patrimonio");
-            report.inventariosCount = contarRegistros(conn, "local_inventario");
-            report.coletasCount = contarRegistros(conn, "local_coleta");
-            
-            // Verifica integridade referencial
-            report.setoresOrfaos = verificarSetoresSemCampus(conn);
-            report.salasOrfaos = verificarSalasSemSetor(conn);
-            report.usuariosOrfaos = verificarUsuariosSemSetor(conn);
-            report.patrimoniosOrfaos = verificarPatrimoniosSemSala(conn);
-            report.coletasOrfaos = verificarColetasSemReferencias(conn);
-            
-            // Calcula score de integridade
-            report.calculateIntegrityScore();
-            
-            LOGGER.info(String.format("Verificação de integridade concluída. Score: %.2f%%", report.integrityScore));
-            
-        } catch (SQLException e) {
-            LOGGER.log(Level.SEVERE, "Erro ao verificar integridade dos dados", e);
-            throw e;
-        }
-        
-        return report;
-    }
-    
-    /**
-     * Conta registros em uma tabela
-     * @param conn Conexão SQLite
-     * @param tableName Nome da tabela
-     * @return Número de registros
-     * @throws SQLException
-     */
-    private int contarRegistros(Connection conn, String tableName) throws SQLException {
-        String sql = "SELECT COUNT(*) FROM " + tableName;
-        
-        try (PreparedStatement stmt = conn.prepareStatement(sql);
-             ResultSet rs = stmt.executeQuery()) {
-            
-            return rs.next() ? rs.getInt(1) : 0;
-        }
-    }
-    
-    /**
-     * Verifica setores sem campus válido
-     * @param conn Conexão SQLite
-     * @return Número de setores órfãos
-     * @throws SQLException
-     */
-    private int verificarSetoresSemCampus(Connection conn) throws SQLException {
-        String sql = """
-            SELECT COUNT(*) FROM local_setor s 
-            LEFT JOIN local_campus c ON s.id_campus = c.remote_id 
-            WHERE c.remote_id IS NULL AND s.id_campus IS NOT NULL
-        """;
-        
-        try (PreparedStatement stmt = conn.prepareStatement(sql);
-             ResultSet rs = stmt.executeQuery()) {
-            
-            return rs.next() ? rs.getInt(1) : 0;
-        }
-    }
-    
-    /**
-     * Verifica salas sem setor válido
-     * @param conn Conexão SQLite
-     * @return Número de salas órfãs
-     * @throws SQLException
-     */
-    private int verificarSalasSemSetor(Connection conn) throws SQLException {
-        String sql = """
-            SELECT COUNT(*) FROM local_sala s 
-            LEFT JOIN local_setor st ON s.id_setor = st.remote_id 
-            WHERE st.remote_id IS NULL AND s.id_setor IS NOT NULL
-        """;
-        
-        try (PreparedStatement stmt = conn.prepareStatement(sql);
-             ResultSet rs = stmt.executeQuery()) {
-            
-            return rs.next() ? rs.getInt(1) : 0;
-        }
-    }
-    
-    /**
-     * Verifica usuários sem setor válido
-     * @param conn Conexão SQLite
-     * @return Número de usuários órfãos
-     * @throws SQLException
-     */
-    private int verificarUsuariosSemSetor(Connection conn) throws SQLException {
-        String sql = """
-            SELECT COUNT(*) FROM local_usuario u 
-            LEFT JOIN local_setor s ON u.id_setor = s.remote_id 
-            WHERE s.remote_id IS NULL AND u.id_setor IS NOT NULL
-        """;
-        
-        try (PreparedStatement stmt = conn.prepareStatement(sql);
-             ResultSet rs = stmt.executeQuery()) {
-            
-            return rs.next() ? rs.getInt(1) : 0;
-        }
-    }
-    
-    /**
-     * Verifica patrimônios sem sala válida
-     * @param conn Conexão SQLite
-     * @return Número de patrimônios órfãos
-     * @throws SQLException
-     */
-    private int verificarPatrimoniosSemSala(Connection conn) throws SQLException {
-        String sql = """
-            SELECT COUNT(*) FROM local_patrimonio p 
-            LEFT JOIN local_sala s ON p.id_sala = s.remote_id 
-            WHERE s.remote_id IS NULL AND p.id_sala IS NOT NULL
-        """;
-        
-        try (PreparedStatement stmt = conn.prepareStatement(sql);
-             ResultSet rs = stmt.executeQuery()) {
-            
-            return rs.next() ? rs.getInt(1) : 0;
-        }
-    }
-    
-    /**
-     * Verifica coletas sem referências válidas
-     * @param conn Conexão SQLite
-     * @return Número de coletas órfãs
-     * @throws SQLException
-     */
-    private int verificarColetasSemReferencias(Connection conn) throws SQLException {
-        String sql = """
-            SELECT COUNT(*) FROM local_coleta c 
-            LEFT JOIN local_patrimonio p ON c.id_patrimonio = p.remote_id 
-            LEFT JOIN local_inventario i ON c.id_inventario = i.remote_id 
-            LEFT JOIN local_usuario u ON c.id_usuario = u.remote_id 
-            WHERE (p.remote_id IS NULL AND c.id_patrimonio IS NOT NULL) 
-               OR (i.remote_id IS NULL AND c.id_inventario IS NOT NULL) 
-               OR (u.remote_id IS NULL AND c.id_usuario IS NOT NULL)
-        """;
-        
-        try (PreparedStatement stmt = conn.prepareStatement(sql);
-             ResultSet rs = stmt.executeQuery()) {
-            
-            return rs.next() ? rs.getInt(1) : 0;
-        }
-    }
-    
-    /**
-     * Classe para relatório de integridade
-     */
-    public static class IntegrityReport {
-        public int campusCount = 0;
-        public int setoresCount = 0;
-        public int salasCount = 0;
-        public int usuariosCount = 0;
-        public int patrimoniosCount = 0;
-        public int inventariosCount = 0;
-        public int coletasCount = 0;
-        
-        public int setoresOrfaos = 0;
-        public int salasOrfaos = 0;
-        public int usuariosOrfaos = 0;
-        public int patrimoniosOrfaos = 0;
-        public int coletasOrfaos = 0;
-        
-        public double integrityScore = 0.0;
-        
-        public void calculateIntegrityScore() {
-            int totalRecords = campusCount + setoresCount + salasCount + usuariosCount + patrimoniosCount + inventariosCount + coletasCount;
-            int totalOrphans = setoresOrfaos + salasOrfaos + usuariosOrfaos + patrimoniosOrfaos + coletasOrfaos;
-            
-            if (totalRecords == 0) {
-                integrityScore = 0.0;
-            } else {
-                // Score baseado na presença de dados essenciais e integridade referencial
-                double dataScore = (campusCount > 0 && setoresCount > 0 && salasCount > 0 && usuariosCount > 0) ? 50.0 : 0.0;
-                double referentialScore = totalRecords > 0 ? ((double)(totalRecords - totalOrphans) / totalRecords) * 50.0 : 0.0;
-                integrityScore = dataScore + referentialScore;
-            }
-        }
-        
-        @Override
-        public String toString() {
-            return String.format(
-                "Relatório de Integridade:\n" +
-                "- Campus: %d\n" +
-                "- Setores: %d (%d órfãos)\n" +
-                "- Salas: %d (%d órfãs)\n" +
-                "- Usuários: %d (%d órfãos)\n" +
-                "- Patrimônios: %d (%d órfãos)\n" +
-                "- Inventários: %d\n" +
-                "- Coletas: %d (%d órfãs)\n" +
-                "- Score de Integridade: %.2f%%",
-                campusCount, setoresCount, setoresOrfaos, salasCount, salasOrfaos,
-                usuariosCount, usuariosOrfaos, patrimoniosCount, patrimoniosOrfaos,
-                inventariosCount, coletasCount, coletasOrfaos, integrityScore
-            );
-        }
+    public OfflineIntegrityChecker.IntegrityReport verificarIntegridadeDados() throws SQLException {
+        return OfflineIntegrityChecker.verificarIntegridadeDados();
     }
     
     /**
@@ -1835,51 +1636,23 @@ public class DataSynchronizer {
     }
     
     /**
-     * Converte JSON simples para Map
-     * @param json String JSON
-     * @return Map com dados
+     * Converte JSON para Map usando Jackson (suporta vírgulas, dois-pontos e aspas escapadas).
      */
     private Map<String, Object> jsonToMap(String json) {
-        Map<String, Object> map = new HashMap<>();
-        
-        if (json == null || json.trim().isEmpty() || json.equals("{}")) {
-            return map;
+        return parseJsonToMap(json);
+    }
+
+    static Map<String, Object> parseJsonToMap(String json) {
+        if (json == null || json.trim().isEmpty() || "{}".equals(json.trim())) {
+            return new HashMap<>();
         }
-        
         try {
-            // Remove chaves e espaços
-            json = json.trim();
-            if (json.startsWith("{") && json.endsWith("}")) {
-                json = json.substring(1, json.length() - 1);
-            }
-            
-            // Divide por vírgulas (parser simples)
-            String[] pairs = json.split(",");
-            for (String pair : pairs) {
-                String[] keyValue = pair.split(":", 2);
-                if (keyValue.length == 2) {
-                    String key = keyValue[0].trim().replaceAll("[\"']", "");
-                    String value = keyValue[1].trim().replaceAll("[\"']", "");
-                    
-                    // Tenta converter para tipos apropriados
-                    if ("null".equals(value)) {
-                        map.put(key, null);
-                    } else if ("true".equals(value) || "false".equals(value)) {
-                        map.put(key, Boolean.parseBoolean(value));
-                    } else if (value.matches("-?\\d+")) {
-                        map.put(key, Integer.parseInt(value));
-                    } else if (value.matches("-?\\d+\\.\\d+")) {
-                        map.put(key, Double.parseDouble(value));
-                    } else {
-                        map.put(key, value);
-                    }
-                }
-            }
+            Map<String, Object> parsed = JSON_MAPPER.readValue(json, MAP_TYPE_REF);
+            return parsed != null ? parsed : new HashMap<>();
         } catch (Exception e) {
             LOGGER.log(Level.WARNING, "Erro ao fazer parse do JSON: " + json, e);
+            return new HashMap<>();
         }
-        
-        return map;
     }
     
     // ==================== CONFIGURAÇÕES ====================

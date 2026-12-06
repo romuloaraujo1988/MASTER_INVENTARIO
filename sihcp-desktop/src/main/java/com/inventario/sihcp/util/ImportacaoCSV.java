@@ -42,16 +42,9 @@ public class ImportacaoCSV {
         void onInfo(String mensagem);
     }
     
-    // DAOs para acesso aos dados
+    // DAOs e resolvedor de entidades com cache compartilhado
     private final PatrimonioDAO patrimonioDAO;
-    private final ResponsavelDAO responsavelDAO;
-    private final SalaDAO salaDAO;
-    private final SetorDAO setorDAO;
-    
-    // Cache para otimização
-    private final Map<String, Responsavel> cacheResponsaveis = new HashMap<>();
-    private final Map<String, Sala> cacheSalas = new HashMap<>();
-    private final Map<String, Setor> cacheSetores = new HashMap<>();
+    private final ImportacaoEntityResolver entityResolver;
     
     // Callback para progresso
     private ProgressCallback progressCallback;
@@ -101,9 +94,8 @@ public class ImportacaoCSV {
      */
     public ImportacaoCSV() {
         this.patrimonioDAO = new PatrimonioDAO();
-        this.responsavelDAO = new ResponsavelDAO();
-        this.salaDAO = new SalaDAO();
-        this.setorDAO = new SetorDAO();
+        this.entityResolver = new ImportacaoEntityResolver(
+                this.patrimonioDAO, new ResponsavelDAO(), new SalaDAO(), new SetorDAO());
     }
     
     /**
@@ -135,9 +127,9 @@ public class ImportacaoCSV {
 
         if (progressCallback != null) {
             progressCallback.onInfo("Cache carregado: " + patrimoniosExistentes.size() + " patrimônios, "
-                    + cacheResponsaveis.size() + " responsáveis, "
-                    + cacheSalas.size() + " salas, "
-                    + cacheSetores.size() + " setores em memória.");
+                    + entityResolver.getResponsaveisCacheSize() + " responsáveis, "
+                    + entityResolver.getSalasCacheSize() + " salas, "
+                    + entityResolver.getSetoresCacheSize() + " setores em memória.");
         }
         
         try (Connection conn = ConnectionManager.getConnection();
@@ -408,11 +400,7 @@ public class ImportacaoCSV {
     }
 
     private String normalizarCabecalho(String s) {
-        if (s == null) return "";
-        String semAcento = Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
-        semAcento = semAcento.replaceAll("[^A-Za-z0-9 ]", " ");
-        semAcento = semAcento.replaceAll("\\s+", " ").trim().toUpperCase(Locale.ROOT);
-        return semAcento;
+        return ImportacaoPatrimonioNormalizer.normalizarCabecalho(s);
     }
 
     private String[] extrairCamposPorMapeamento(String[] camposOriginais) {
@@ -430,9 +418,7 @@ public class ImportacaoCSV {
     }
     
     private String truncar(String valor, int maxLen) {
-        if (valor == null) return "";
-        if (valor.length() > maxLen) return valor.substring(0, maxLen);
-        return valor;
+        return ImportacaoPatrimonioNormalizer.truncar(valor, maxLen);
     }
     
     /**
@@ -535,256 +521,42 @@ public class ImportacaoCSV {
      * Formato: "Nome do Responsavel(SIGLA SETOR)"
      */
     private String extrairNomeResponsavel(String cargaAtual) {
-        if (cargaAtual == null || cargaAtual.trim().isEmpty() || cargaAtual.equals("-")) {
-            return "";
-        }
-        
-        int indiceParen = cargaAtual.indexOf('(');
-        if (indiceParen > 0) {
-            return cargaAtual.substring(0, indiceParen).trim();
-        }
-        
-        return cargaAtual.trim();
+        return ImportacaoPatrimonioNormalizer.extrairNomeResponsavel(cargaAtual);
     }
 
     private String extrairSetorDaCargaAtual(String cargaAtual) {
-        if (cargaAtual == null || !cargaAtual.contains("(") || !cargaAtual.contains(")")) {
-            return "";
-        }
-        try {
-            int start = cargaAtual.lastIndexOf('(') + 1;
-            int end = cargaAtual.lastIndexOf(')');
-            if (start < end) {
-                return cargaAtual.substring(start, end).trim();
-            }
-        } catch (Exception e) {
-            // Ignorar
-        }
-        return "";
+        return ImportacaoPatrimonioNormalizer.extrairSetorDaCargaAtual(cargaAtual);
     }
     
     /**
      * Obtém ou cria um responsável usando a conexão transacional
      */
     private Responsavel obterOuCriarResponsavel(String nomeCompleto, String nomeSetor, Connection conn) {
-        if (cacheResponsaveis.containsKey(nomeCompleto)) {
-            return cacheResponsaveis.get(nomeCompleto);
-        }
-        
-        List<Responsavel> responsaveisEncontrados;
-        try {
-            responsaveisEncontrados = responsavelDAO.buscarPorNome(nomeCompleto, conn);
-        } catch (SQLException e) {
-            System.err.println("Erro ao buscar responsável: " + e.getMessage());
-            return null;
-        }
-        
-        if (!responsaveisEncontrados.isEmpty()) {
-            Responsavel responsavel = responsaveisEncontrados.get(0);
-            cacheResponsaveis.put(nomeCompleto, responsavel);
-            return responsavel;
-        }
-        
-        Responsavel novoResponsavel = new Responsavel();
-        novoResponsavel.setNome(nomeCompleto);
-        novoResponsavel.setAtivo(true);
-        
-        if (!nomeSetor.isEmpty()) {
-            Setor setor = obterOuCriarSetor(nomeSetor, conn);
-            if (setor != null) {
-                novoResponsavel.setIdSetor(setor.getId());
-            }
-        }
-        
-        try {
-            responsavelDAO.insert(novoResponsavel, conn);
-            if (novoResponsavel.getId() > 0) {
-                cacheResponsaveis.put(nomeCompleto, novoResponsavel);
-                return novoResponsavel;
-            }
-        } catch (SQLException e) {
-            System.err.println("Erro ao inserir responsável '" + nomeCompleto + "': " + e.getMessage());
-        }
-        
-        return null;
+        return entityResolver.obterOuCriarResponsavel(
+                nomeCompleto, nomeSetor, conn, true,
+                progressCallback != null ? progressCallback::onInfo : null);
     }
-    
-    /**
-     * Obtém ou cria uma sala usando a conexão transacional
-     */
+
     private Sala obterOuCriarSala(String nomeSala, String nomeSetor, Connection conn) {
-        if (cacheSalas.containsKey(nomeSala)) {
-            return cacheSalas.get(nomeSala);
-        }
-        
-        List<Sala> salasEncontradas;
-        try {
-            salasEncontradas = salaDAO.buscarPorFiltro(nomeSala, null, null, null, null, null, true, conn);
-        } catch (SQLException e) {
-            System.err.println("Erro ao buscar sala: " + e.getMessage());
-            return null;
-        }
-        
-        if (!salasEncontradas.isEmpty()) {
-            Sala sala = salasEncontradas.get(0);
-            cacheSalas.put(nomeSala, sala);
-            return sala;
-        }
-        
-        Sala novaSala = new Sala();
-        novaSala.setDescricao(nomeSala);
-        novaSala.setNumeroSala(extrairNumeroSala(nomeSala));
-        novaSala.setAtivo(true);
-        
-        if (!nomeSetor.isEmpty()) {
-            Setor setor = obterOuCriarSetor(nomeSetor, conn);
-            if (setor != null) {
-                novaSala.setIdSetor(setor.getId());
-            }
-        }
-        
-        try {
-            salaDAO.insert(novaSala, conn);
-            cacheSalas.put(nomeSala, novaSala);
-            return novaSala;
-        } catch (SQLException e) {
-            System.err.println("Erro ao inserir sala '" + nomeSala + "': " + e.getMessage());
-            return null;
-        }
+        return entityResolver.obterOuCriarSala(nomeSala, nomeSetor, conn);
     }
-    
-    /**
-     * Extrai o número da sala do nome
-     */
-    private String extrairNumeroSala(String nomeSala) {
-        // Tentar extrair número do início do nome
-        String[] partes = nomeSala.split("\\s+");
-        for (String parte : partes) {
-            if (parte.matches("\\d+")) {
-                return parte;
-            }
-        }
-        return nomeSala; // Retorna o nome completo se não encontrar número
-    }
-    
-    /**
-     * Obtém ou cria um setor usando a conexão transacional
-     */
+
     private Setor obterOuCriarSetor(String nomeSetor, Connection conn) {
-        if (cacheSetores.containsKey(nomeSetor)) {
-            return cacheSetores.get(nomeSetor);
-        }
-        
-        try {
-            Setor setorEncontrado = setorDAO.buscarPorNome(nomeSetor, conn);
-            if (setorEncontrado != null) {
-                cacheSetores.put(nomeSetor, setorEncontrado);
-                return setorEncontrado;
-            }
-            
-            // NOTA: Removemos a busca por termo similar para evitar reaproveitamento incorreto
-            // de setores que apenas contém parte do nome. Na importação, queremos nomes exatos.
-        } catch (SQLException e) {
-            System.err.println("Erro ao buscar setor '" + nomeSetor + "': " + e.getMessage());
-        }
-        
-        Setor novoSetor = new Setor();
-        novoSetor.setNome(truncar(nomeSetor, 255));
-        novoSetor.setAtivo(true);
-        
-        try {
-            setorDAO.insert(novoSetor, conn);
-            if (novoSetor.getId() > 0) {
-                cacheSetores.put(nomeSetor, novoSetor);
-                return novoSetor;
-            }
-        } catch (SQLException e) {
-            System.err.println("Erro ao inserir setor '" + nomeSetor + "': " + e.getMessage());
-        }
-        
-        return null;
+        return entityResolver.obterOuCriarSetor(nomeSetor, conn);
     }
     
     /**
      * Converte string para BigDecimal (valor monetário)
      */
     private BigDecimal parseValorMonetario(String valor) {
-        if (valor == null || valor.trim().isEmpty() || valor.equals("-")) {
-            return BigDecimal.ZERO;
-        }
-        
-        try {
-            // Remove espaços e substitui vírgula por ponto
-            String valorLimpo = valor.trim().replace(",", ".");
-            return new BigDecimal(valorLimpo);
-        } catch (NumberFormatException e) {
-            return BigDecimal.ZERO;
-        }
+        return ImportacaoPatrimonioNormalizer.parseValorMonetario(valor);
     }
-    
-    /**
-     * Normaliza o estado de conservação para os valores corretos do sistema
-     * Converte variações do SUAP/Excel para os estados padronizados
-     * 
-     * Estados corretos: BOM, OCIOSO, ANTIECONÔMICO, RECUPERÁVEL, IRRECUPERÁVEL
-     */
+
     private String normalizarEstadoConservacao(String estadoOriginal) {
-        if (estadoOriginal == null || estadoOriginal.trim().isEmpty() || estadoOriginal.equals("-")) {
-            return "BOM"; // Padrão quando não informado
-        }
-        
-        String estado = estadoOriginal.trim().toUpperCase();
-        
-        // Remover acentos para facilitar comparação
-        estado = estado.replace("Á", "A").replace("É", "E").replace("Í", "I")
-                       .replace("Ó", "O").replace("Ú", "U").replace("Ã", "A")
-                       .replace("Õ", "O").replace("Ç", "C");
-        
-        // Mapeamento de estados do SUAP para estados do sistema
-        switch (estado) {
-            case "BOM", "OTIMO", "ÓTIMO", "EXCELENTE" -> {
-                return "BOM";
-            }
-            case "OCIOSO", "NAO UTILIZADO", "NÃO UTILIZADO", "SEM USO" -> {
-                return "OCIOSO";
-            }
-            case "ANTIECONOMICO", "ANTIECONÔMICO", "NAO ECONOMICO", "NÃO ECONÔMICO" -> {
-                return "ANTIECONÔMICO";
-            }
-            case "RECUPERAVEL", "RECUPERÁVEL", "PODE SER RECUPERADO", "CONSERTAVEL", "CONSERTÁVEL", "REGULAR" -> {
-                return "RECUPERÁVEL";
-            }
-            case "IRRECUPERAVEL", "IRRECUPERÁVEL", "NAO RECUPERAVEL", "NÃO RECUPERÁVEL", "INSERVIVEL", "INSERVÍVEL", "RUIM", "PESSIMO", "PÉSSIMO", "SUCATA" -> {
-                return "IRRECUPERÁVEL";
-            }
-            default -> {
-                // Se não reconhecer, tentar mapear por palavras-chave
-                if (estado.contains("BOM") || estado.contains("OTIMO")) {
-                    return "BOM";
-                } else if (estado.contains("OCIOSO")) {
-                    return "OCIOSO";
-                } else if (estado.contains("ANTIECONOMICO") || estado.contains("ECONOMICO")) {
-                    return "ANTIECONÔMICO";
-                } else if (estado.contains("RECUPERAVEL") || estado.contains("REGULAR") || estado.contains("CONSERT")) {
-                    return "RECUPERÁVEL";
-                } else if (estado.contains("IRRECUPERAVEL") || estado.contains("INSERVIVEL") ||
-                        estado.contains("RUIM") || estado.contains("PESSIMO") || estado.contains("SUCATA")) {
-                    return "IRRECUPERÁVEL";
-                }
-                
-                // Se não conseguir mapear, usar BOM como padrão e registrar aviso
-                if (progressCallback != null) {
-                    progressCallback.onInfo("Estado não reconhecido: '" + estadoOriginal + "' - usando 'BOM' como padrão");
-                }
-                return "BOM";
-            }
-        }
-        // BOM
-        // OCIOSO
-        // ANTIECONÔMICO
-        // RECUPERÁVEL
-        // IRRECUPERÁVEL
-            }
+        return ImportacaoPatrimonioNormalizer.normalizarEstadoConservacao(
+                estadoOriginal,
+                progressCallback != null ? progressCallback::onInfo : null);
+    }
     
     /**
      * Reseta os contadores
@@ -795,82 +567,24 @@ public class ImportacaoCSV {
         itensAtualizados = 0;
         erros = 0;
         listaErros.clear();
-        cacheResponsaveis.clear();
-        cacheSalas.clear();
-        cacheSetores.clear();
+        entityResolver.clearCaches();
         patrimoniosExistentes.clear();
     }
 
-    // ==================== Pré-carregamento de cache ====================
-
-    /**
-     * OTIMIZAÇÃO: Pré-carrega todos os números de patrimônio em memória.
-     * Elimina N SELECTs (um por linha do CSV) substituindo por 1 único SELECT.
-     */
     private Map<String, Integer> preCarregarPatrimonios() {
-        try {
-            return patrimonioDAO.buscarTodosNumerosComId();
-        } catch (Exception e) {
-            if (progressCallback != null) {
-                progressCallback.onInfo("Aviso: não foi possível pré-carregar patrimônios. Usando busca individual.");
-            }
-            return new HashMap<>();
-        }
+        return entityResolver.preCarregarPatrimonios(progressCallback != null ? progressCallback::onInfo : null);
     }
 
-    /**
-     * OTIMIZAÇÃO: Pré-carrega todos os responsáveis ativos no cache.
-     */
     private void preCarregarResponsaveis() {
-        try {
-            List<Responsavel> todos = responsavelDAO.findAll();
-            for (Responsavel r : todos) {
-                if (r.getNome() != null && !r.getNome().isEmpty()) {
-                    cacheResponsaveis.put(r.getNome(), r);
-                }
-            }
-        } catch (Exception e) {
-            if (progressCallback != null) {
-                progressCallback.onInfo("Aviso: não foi possível pré-carregar responsáveis.");
-            }
-        }
+        entityResolver.preCarregarResponsaveis(progressCallback != null ? progressCallback::onInfo : null);
     }
 
-    /**
-     * OTIMIZAÇÃO: Pré-carrega todas as salas ativas no cache.
-     */
     private void preCarregarSalas() {
-        try {
-            List<Sala> todas = salaDAO.findAll();
-            for (Sala s : todas) {
-                String desc = s.getDescricao();
-                if (desc != null && !desc.isEmpty()) {
-                    cacheSalas.put(desc, s);
-                }
-            }
-        } catch (Exception e) {
-            if (progressCallback != null) {
-                progressCallback.onInfo("Aviso: não foi possível pré-carregar salas.");
-            }
-        }
+        entityResolver.preCarregarSalas(progressCallback != null ? progressCallback::onInfo : null);
     }
 
-    /**
-     * OTIMIZAÇÃO: Pré-carrega todos os setores ativos no cache.
-     */
     private void preCarregarSetores() {
-        try {
-            List<Setor> todos = setorDAO.findAll();
-            for (Setor s : todos) {
-                if (s.getNome() != null && !s.getNome().isEmpty()) {
-                    cacheSetores.put(s.getNome(), s);
-                }
-            }
-        } catch (Exception e) {
-            if (progressCallback != null) {
-                progressCallback.onInfo("Aviso: não foi possível pré-carregar setores.");
-            }
-        }
+        entityResolver.preCarregarSetores(progressCallback != null ? progressCallback::onInfo : null);
     }
     
     /**
