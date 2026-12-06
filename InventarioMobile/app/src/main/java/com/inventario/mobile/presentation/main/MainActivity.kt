@@ -95,7 +95,6 @@ class MainActivity : AppCompatActivity() {
             
         } catch (e: Exception) {
             Log.e(TAG, "onCreate: Erro durante inicialização da MainActivity", e)
-            e.printStackTrace()
         }
     }
     

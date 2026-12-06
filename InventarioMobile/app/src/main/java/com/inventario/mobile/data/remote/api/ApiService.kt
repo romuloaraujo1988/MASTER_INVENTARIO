@@ -133,12 +133,6 @@ interface ApiService {
     @GET("api/mobile/sync/status")
     suspend fun getSyncStatus(): SyncStatusResponse
 
-    @POST("api/mobile/sync/upload")
-    suspend fun uploadData(@Body syncData: SyncDataRequest): Response<SyncDataResponse>
-
-    @GET("api/mobile/sync/download")
-    suspend fun downloadData(@Query("lastSync") lastSync: String?): SyncDataResponse
-
     // Descrições
     @GET("api/mobile/descricoes")
     suspend fun getDescricoes(): Response<ApiResponse<List<Map<String, Any>>>>

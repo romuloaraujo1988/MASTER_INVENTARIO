@@ -87,7 +87,6 @@ class DashboardRepositoryImpl @Inject constructor(
             Log.e(TAG, "═══ ERRO ═══", e)
             Log.e(TAG, "Tipo: ${e.javaClass.simpleName}")
             Log.e(TAG, "Mensagem: ${e.message}")
-            e.printStackTrace()
             Result.failure(e)
         }
     }

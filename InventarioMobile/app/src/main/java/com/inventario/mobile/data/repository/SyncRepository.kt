@@ -239,7 +239,6 @@ class SyncRepository @Inject constructor(
                 android.util.Log.d("SyncRepository", "✅ ${patrimoniosCount} patrimônios salvos no banco local (TOTAL)")
             } catch (e: Exception) {
                 android.util.Log.e("SyncRepository", "❌ ERRO CRÍTICO ao sincronizar patrimônios: ${e.message}", e)
-                e.printStackTrace()
                 // Não interrompe - continua com salas e responsáveis
             }
             
@@ -272,7 +271,6 @@ class SyncRepository @Inject constructor(
                 }
             } catch (e: Exception) {
                 android.util.Log.e("SyncRepository", "❌ ERRO CRÍTICO ao sincronizar salas: ${e.message}", e)
-                e.printStackTrace()
                 // Não interrompe - continua com responsáveis
             }
             
@@ -304,7 +302,6 @@ class SyncRepository @Inject constructor(
                 }
             } catch (e: Exception) {
                 android.util.Log.e("SyncRepository", "❌ ERRO CRÍTICO ao sincronizar responsáveis: ${e.message}", e)
-                e.printStackTrace()
             }
             
             val tempoMs = System.currentTimeMillis() - startTime
