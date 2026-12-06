@@ -119,7 +119,7 @@ public class MobileApiApplication {
             System.err.println("║  - Logs acima para mais detalhes                               ║");
             System.err.println("╚════════════════════════════════════════════════════════════════╝\n");
             
-            e.printStackTrace();
+            logger.error("Erro fatal ao iniciar servidor mobile", e);
             System.exit(1);
         }
     }
