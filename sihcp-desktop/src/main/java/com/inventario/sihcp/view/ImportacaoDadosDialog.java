@@ -444,65 +444,36 @@ public class ImportacaoDadosDialog extends JDialog {
      */
     private void verificarDadosImportados(ImportResult result) {
         try {
-            java.sql.Connection conn = com.inventario.sihcp.offline.SQLiteConnection.getInstance().getConnection();
-            
-            // Verificar patrimônios
-            try (java.sql.Statement stmt = conn.createStatement();
-                 java.sql.ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM local_patrimonio")) {
-                if (rs.next()) {
-                    int count = rs.getInt(1);
-                    addLog("✅ Patrimônios no SQLite: " + count);
-                    if (count != result.patrimonios) {
-                        addLog("⚠️ AVISO: Esperado " + result.patrimonios + " mas encontrado " + count);
-                    }
+            var summary = com.inventario.sihcp.offline.OfflineDatabaseInspector.inspectImportedData();
+
+            if (summary.patrimonios() >= 0) {
+                addLog("✅ Patrimônios no SQLite: " + summary.patrimonios());
+                if (summary.patrimonios() != result.patrimonios) {
+                    addLog("⚠️ AVISO: Esperado " + result.patrimonios + " mas encontrado " + summary.patrimonios());
                 }
             }
-            
-            // Verificar salas
-            try (java.sql.Statement stmt = conn.createStatement();
-                 java.sql.ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM local_sala")) {
-                if (rs.next()) {
-                    int count = rs.getInt(1);
-                    addLog("✅ Salas no SQLite: " + count);
-                    if (count != result.salas) {
-                        addLog("⚠️ AVISO: Esperado " + result.salas + " mas encontrado " + count);
-                    }
+            if (summary.salas() >= 0) {
+                addLog("✅ Salas no SQLite: " + summary.salas());
+                if (summary.salas() != result.salas) {
+                    addLog("⚠️ AVISO: Esperado " + result.salas + " mas encontrado " + summary.salas());
                 }
             }
-            
-            // Verificar responsáveis
-            try (java.sql.Statement stmt = conn.createStatement();
-                 java.sql.ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM local_responsavel")) {
-                if (rs.next()) {
-                    int count = rs.getInt(1);
-                    addLog("✅ Responsáveis no SQLite: " + count);
-                    if (count != result.responsaveis) {
-                        addLog("⚠️ AVISO: Esperado " + result.responsaveis + " mas encontrado " + count);
-                    }
+            if (summary.responsaveis() >= 0) {
+                addLog("✅ Responsáveis no SQLite: " + summary.responsaveis());
+                if (summary.responsaveis() != result.responsaveis) {
+                    addLog("⚠️ AVISO: Esperado " + result.responsaveis + " mas encontrado " + summary.responsaveis());
                 }
             }
-            
-            // Verificar tabelas de compatibilidade
-            try (java.sql.Statement stmt = conn.createStatement();
-                 java.sql.ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM TABELA_INVENTARIO")) {
-                if (rs.next()) {
-                    int count = rs.getInt(1);
-                    addLog("✅ Inventários (TABELA_INVENTARIO): " + count);
-                }
-            } catch (Exception e) {
-                addLog("⚠️ Tabela TABELA_INVENTARIO não encontrada: " + e.getMessage());
+            if (summary.compatInventarios() >= 0) {
+                addLog("✅ Inventários (TABELA_INVENTARIO): " + summary.compatInventarios());
+            } else {
+                addLog("⚠️ Tabela TABELA_INVENTARIO não encontrada");
             }
-            
-            try (java.sql.Statement stmt = conn.createStatement();
-                 java.sql.ResultSet rs = stmt.executeQuery("SELECT COUNT(*) FROM SALA")) {
-                if (rs.next()) {
-                    int count = rs.getInt(1);
-                    addLog("✅ Salas (SALA): " + count);
-                }
-            } catch (Exception e) {
-                addLog("⚠️ Tabela SALA não encontrada: " + e.getMessage());
+            if (summary.compatSalas() >= 0) {
+                addLog("✅ Salas (SALA): " + summary.compatSalas());
+            } else {
+                addLog("⚠️ Tabela SALA não encontrada");
             }
-            
         } catch (SQLException e) {
             addLog("⚠️ Erro ao verificar dados: " + e.getMessage());
         }

@@ -2984,13 +2984,13 @@ public class ColetaFrame_v2 extends JFrame {
 
     /**
      * Cria um botão estilizado no padrão do MainFrame.
-     * Delega para {@link com.inventario.sihcp.view.ui.StyledButtonFactory}.
+     * Delega para {@link com.inventario.sihcp.view.ui.ButtonStyleFactory#createGradientButton}.
      *
      * @param text      Texto do botão (pode conter emojis)
      * @param baseColor Cor base do botão
      * @return JButton estilizado
      */
     private JButton createStyledButton(String text, Color baseColor) {
-        return com.inventario.sihcp.view.ui.StyledButtonFactory.create(text, baseColor);
+        return com.inventario.sihcp.view.ui.ButtonStyleFactory.createGradientButton(text, baseColor);
     }
 }   

@@ -35,7 +35,7 @@ import com.inventario.sihcp.dao.PatrimonioDAO;
 import com.inventario.sihcp.model.Inventario;
 import com.inventario.sihcp.model.Patrimonio;
 import com.inventario.sihcp.model.Sala;
-import com.inventario.sihcp.view.ui.StyledButtonFactory;
+import com.inventario.sihcp.view.ui.ButtonStyleFactory;
 
 /**
  * Painel da aba "Itens Pendentes": lista os patrimônios de uma sala que ainda
@@ -176,11 +176,11 @@ public class ItensPendentesPanel extends JPanel {
             }
         });
 
-        btnExportarPendentes = StyledButtonFactory.create("📥 Exportar Lista", new Color(52, 152, 219));
+        btnExportarPendentes = ButtonStyleFactory.createGradientButton("📥 Exportar Lista", new Color(52, 152, 219));
         btnExportarPendentes.setEnabled(false);
         btnExportarPendentes.addActionListener(e -> exportarLista());
 
-        JButton btnAtualizarPendentes = StyledButtonFactory.create("🔄 Atualizar", new Color(46, 204, 113));
+        JButton btnAtualizarPendentes = ButtonStyleFactory.createGradientButton("🔄 Atualizar", new Color(46, 204, 113));
         btnAtualizarPendentes.addActionListener(e -> carregarParaSala(salaAtual));
 
         painelBusca.add(lblBusca);

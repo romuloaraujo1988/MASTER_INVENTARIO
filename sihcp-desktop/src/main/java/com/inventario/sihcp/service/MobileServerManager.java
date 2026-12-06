@@ -3,6 +3,8 @@ package com.inventario.sihcp.service;
 import com.inventario.sihcp.util.DatabaseConnection;
 import com.inventario.sihcp.util.PortManager;
 import com.inventario.sihcp.config.DatabaseConfig;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.util.ArrayList;
@@ -17,6 +19,7 @@ import javax.swing.SwingUtilities;
  */
 public class MobileServerManager {
 
+    private static final Logger logger = LoggerFactory.getLogger(MobileServerManager.class);
     private static final int PORTA_MOBILE = 8081;
     private static final String PROFILE_MOBILE = "mobile";
     private static Process serverProcess = null;
@@ -197,7 +200,7 @@ public class MobileServerManager {
             return false;
 
         } catch (Exception e) {
-            System.err.println("Erro ao verificar status do servidor: " + e.getMessage());
+            logger.error("Erro ao verificar status do servidor: {}", e.getMessage(), e);
             return false;
         } finally {
             // CRÍTICO: Destruir processo para evitar vazamento
@@ -239,7 +242,7 @@ public class MobileServerManager {
             }
 
         } catch (Exception e) {
-            System.err.println("Erro ao obter PID do servidor: " + e.getMessage());
+            logger.error("Erro ao obter PID do servidor: {}", e.getMessage(), e);
         } finally {
             // CRÍTICO: Destruir processo para evitar vazamento
             if (process != null && process.isAlive()) {
@@ -381,7 +384,7 @@ public class MobileServerManager {
                 isStarting = false;
                 notifyStatusChanged(ServerStatus.ERROR,
                         "Erro ao iniciar servidor: " + e.getMessage());
-                e.printStackTrace();
+                logger.error("Erro ao iniciar servidor mobile: {}", e.getMessage(), e);
                 return false;
             }
         });
@@ -439,7 +442,7 @@ public class MobileServerManager {
             } catch (Exception e) {
                 notifyStatusChanged(ServerStatus.ERROR,
                         "Erro ao parar servidor: " + e.getMessage());
-                e.printStackTrace();
+                logger.error("Erro ao parar servidor mobile: {}", e.getMessage(), e);
                 return false;
             }
         });

@@ -217,12 +217,7 @@ public class SQLiteConnection {
             LOGGER.info("Banco de dados SQLite inicializado com sucesso");
             
         } catch (SQLException e) {
-            System.err.println("========================================");
-            System.err.println("=== ERRO AO INICIALIZAR SQLITE ===");
-            System.err.println("========================================");
-            System.err.println("Erro: " + e.getMessage());
-            e.printStackTrace();
-            LOGGER.log(Level.SEVERE, "Erro ao inicializar banco SQLite", e);
+            LOGGER.log(Level.SEVERE, "Erro ao inicializar banco SQLite: " + e.getMessage(), e);
             throw e;
         }
     }

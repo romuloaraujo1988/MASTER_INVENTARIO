@@ -263,7 +263,7 @@ public class UsuarioFormDialog extends JDialog {
         try {
             List<Setor> setores;
             
-            if (com.inventario.sihcp.offline.OfflineModeManager.getInstance().isModoOffline()) {
+            if (com.inventario.sihcp.offline.OfflineManager.getInstance().isOperatingOffline()) {
                 // Carregar do OfflineDAO
                 var setoresMap = new com.inventario.sihcp.offline.OfflineDAO().listarSetores();
                 setores = new java.util.ArrayList<>();

@@ -5,7 +5,7 @@
 **Pacote Android:** `com.inventario.mobile`  
 **Titular:** Instituto Federal de Educação, Ciência e Tecnologia de Mato Grosso (IFMT)  
 **Autor Principal:** Romulo Rodrigues de Araujo  
-**Hash SHA-512 (PDF INPI):** `8180c598d1f5163778b6a2224a1aa2df327ee9b660e4ead41186224a02543aab703bf81c59c149e96cbe345e4cbdd96d8af6c11e081e3593c5263383d1ad1206`
+**Hash SHA-512 (PDF INPI):** `afca2f527fd5433a6db3dc0843d6021909be42d246ff2a68a7010f701291c516e0dbfeb167c67efd32ffa69d33f559bcaf1215da8fb8d829aa92b3d9508a625a`
 
 ---
 

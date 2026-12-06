@@ -2,7 +2,7 @@ package com.inventario.sihcp.view;
 
 import com.inventario.sihcp.service.UsuarioService;
 import com.inventario.sihcp.util.PasswordUtil;
-import com.inventario.sihcp.view.ui.ModernButtons;
+import com.inventario.sihcp.view.ui.ButtonStyleFactory;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -76,8 +76,8 @@ public class AlterarSenhaDialog extends JDialog {
         txtNovaSenha = new JPasswordField();
         txtConfirmarSenha = new JPasswordField();
         
-        btnSalvar = ModernButtons.primary("Salvar");
-        btnCancelar = ModernButtons.muted("Cancelar");
+        btnSalvar = ButtonStyleFactory.createPrimaryButton("Salvar");
+        btnCancelar = ButtonStyleFactory.createMutedButton("Cancelar");
         
         lblForcaSenha = new JLabel("Força da senha: ");
         barForcaSenha = new JProgressBar(0, 100);

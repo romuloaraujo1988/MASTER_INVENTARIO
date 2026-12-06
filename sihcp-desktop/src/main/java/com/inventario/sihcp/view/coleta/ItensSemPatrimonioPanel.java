@@ -51,7 +51,7 @@ import com.inventario.sihcp.model.Usuario;
 import com.inventario.sihcp.offline.ColetaOfflineService;
 import com.inventario.sihcp.offline.OfflineManager;
 import com.inventario.sihcp.util.SoundNotification;
-import com.inventario.sihcp.view.ui.StyledButtonFactory;
+import com.inventario.sihcp.view.ui.ButtonStyleFactory;
 
 /**
  * Painel da aba "Itens Sem Patrimônio": permite pesquisar descrições existentes,
@@ -215,7 +215,7 @@ public class ItensSemPatrimonioPanel extends JPanel {
         scrollItensAgrupados.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
 
         // Botão para ver itens agrupados com design moderno
-        btnVerItensAgrupados = StyledButtonFactory.create("📊 Ver Itens Sem Etiqueta Agrupados", new Color(52, 152, 219));
+        btnVerItensAgrupados = ButtonStyleFactory.createGradientButton("📊 Ver Itens Sem Etiqueta Agrupados", new Color(52, 152, 219));
         btnVerItensAgrupados.setEnabled(false);
         btnVerItensAgrupados.addActionListener(e -> mostrarItensAgrupados());
 
@@ -269,7 +269,7 @@ public class ItensSemPatrimonioPanel extends JPanel {
                 BorderFactory.createLineBorder(new Color(200, 200, 200), 1),
                 BorderFactory.createEmptyBorder(5, 10, 5, 10)));
 
-        btnBuscarDescricao = StyledButtonFactory.create("🔍 Pesquisar", new Color(108, 117, 125));
+        btnBuscarDescricao = ButtonStyleFactory.createGradientButton("🔍 Pesquisar", new Color(108, 117, 125));
         btnBuscarDescricao.addActionListener(e -> buscarPorDescricao());
 
         // Listener para Enter no campo de busca
@@ -530,15 +530,15 @@ public class ItensSemPatrimonioPanel extends JPanel {
         painelBotoes.setBackground(Color.WHITE);
 
         // Criar botões Registrar e Limpar
-        btnRegistrarSemPatrimonio = StyledButtonFactory.create("✅ Registrar", new Color(46, 204, 113));
+        btnRegistrarSemPatrimonio = ButtonStyleFactory.createGradientButton("✅ Registrar", new Color(46, 204, 113));
         btnRegistrarSemPatrimonio.setPreferredSize(new Dimension(120, 32));
         btnRegistrarSemPatrimonio.addActionListener(e -> registrarColetaComDescricaoSelecionada());
 
-        JButton btnLimpar = StyledButtonFactory.create("🗑️ Limpar", new Color(108, 117, 125));
+        JButton btnLimpar = ButtonStyleFactory.createGradientButton("🗑️ Limpar", new Color(108, 117, 125));
         btnLimpar.setPreferredSize(new Dimension(120, 32));
         btnLimpar.addActionListener(e -> limparFormularioSemPatrimonio());
 
-        btnRemoverSemPatrimonio = StyledButtonFactory.create("❌ Remover", new Color(231, 76, 60));
+        btnRemoverSemPatrimonio = ButtonStyleFactory.createGradientButton("❌ Remover", new Color(231, 76, 60));
         btnRemoverSemPatrimonio.setPreferredSize(new Dimension(120, 32));
         btnRemoverSemPatrimonio.setEnabled(false);
         btnRemoverSemPatrimonio.addActionListener(e -> removerItemSemPatrimonioSelecionado());
@@ -552,7 +552,7 @@ public class ItensSemPatrimonioPanel extends JPanel {
             btnRemoverSemPatrimonio.setVisible(false);
         }
 
-        JButton btnAtualizar = StyledButtonFactory.create("🔄 Atualizar", new Color(52, 152, 219));
+        JButton btnAtualizar = ButtonStyleFactory.createGradientButton("🔄 Atualizar", new Color(52, 152, 219));
         btnAtualizar.setPreferredSize(new Dimension(120, 32));
         btnAtualizar.addActionListener(e -> carregarTodosItensSemPatrimonio());
 

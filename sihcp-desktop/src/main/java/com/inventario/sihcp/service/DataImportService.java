@@ -3,7 +3,6 @@ package com.inventario.sihcp.service;
 import com.inventario.sihcp.dao.*;
 import com.inventario.sihcp.model.Inventario;
 import com.inventario.sihcp.offline.OfflineDAO;
-import com.inventario.sihcp.offline.OfflineModeManager;
 import com.inventario.sihcp.util.DatabaseConnection;
 
 import java.sql.Connection;
@@ -84,9 +83,7 @@ public class DataImportService {
                     throw new SQLException("Conexão com PostgreSQL está fechada ou nula");
                 }
             } catch (Exception e) {
-                System.err.println(">>> ❌ ERRO: Sem conexão com PostgreSQL!");
-                System.err.println(">>>    Mensagem: " + e.getMessage());
-                e.printStackTrace();
+                LOGGER.log(Level.SEVERE, "Sem conexão com PostgreSQL: " + e.getMessage(), e);
                 throw new RuntimeException("Não foi possível conectar ao servidor PostgreSQL. Verifique se o servidor está rodando.", e);
             }
             
@@ -99,8 +96,6 @@ public class DataImportService {
                 System.out.println(">>> ✅ Banco SQLite inicializado!");
                 LOGGER.info("Banco de dados SQLite inicializado com sucesso");
             } catch (SQLException e) {
-                System.err.println(">>> ❌ ERRO ao inicializar SQLite: " + e.getMessage());
-                e.printStackTrace();
                 LOGGER.log(Level.SEVERE, "Erro ao inicializar banco SQLite", e);
                 throw new RuntimeException("Falha ao inicializar banco de dados local: " + e.getMessage(), e);
             }
@@ -120,8 +115,7 @@ public class DataImportService {
                 System.out.println(">>> ✅ Patrimônios importados: " + result.patrimonios);
                 listener.onProgress("Patrimônios importados: " + result.patrimonios, 30);
             } catch (Exception e) {
-                System.err.println(">>> ❌ ERRO ao importar patrimônios: " + e.getMessage());
-                e.printStackTrace();
+                LOGGER.log(Level.SEVERE, "Erro ao importar patrimônios: " + e.getMessage(), e);
                 throw e;
             }
             
@@ -149,9 +143,6 @@ public class DataImportService {
             listener.onProgress("Salvando metadados...", 95);
             offlineDAO.atualizarMetadado("last_sync_timestamp", 
                 LocalDateTime.now().toString());
-            
-            // Marcar dados como sincronizados
-            OfflineModeManager.getInstance().marcarDadosSincronizados();
             
             listener.onProgress("Concluído!", 100);
             
@@ -324,8 +315,6 @@ public class DataImportService {
                         System.out.println(">>> Progresso: " + imported + "/" + total + " patrimônios");
                     }
                 } catch (Exception e) {
-                    System.err.println(">>> ❌ ERRO ao importar patrimônio ID " + patrimonio.getId() + ": " + e.getMessage());
-                    e.printStackTrace();
                     LOGGER.log(Level.WARNING, "Erro ao importar patrimônio ID " + patrimonio.getId(), e);
                     // Continuar com os próximos
                 }
@@ -468,8 +457,7 @@ public class DataImportService {
                         }
                         
                     } catch (SQLException e) {
-                        System.err.println(">>> ⚠️ Erro ao salvar em tabela SALA: " + e.getMessage());
-                        e.printStackTrace();
+                        LOGGER.log(Level.WARNING, "Erro ao salvar em tabela SALA: " + e.getMessage(), e);
                         // Não lançar exceção, apenas logar
                     }
                     
@@ -481,18 +469,10 @@ public class DataImportService {
                     }
                     
                 } catch (Exception e) {
-                    System.err.println(">>> ❌ ERRO ao importar sala ID " + sala.getIdSala() + ":");
-                    System.err.println(">>>   Número: " + sala.getNumeroSala());
-                    System.err.println(">>>   Descrição: " + sala.getDescricao());
-                    System.err.println(">>>   Bloco: " + sala.getBloco());
-                    System.err.println(">>>   Andar: " + sala.getAndar());
-                    System.err.println(">>>   Tipo: " + sala.getTipoSala());
-                    System.err.println(">>>   Ativa: " + sala.getAtivo());
-                    System.err.println(">>>   Erro: " + e.getMessage());
-                    System.err.println(">>>   Tipo do erro: " + e.getClass().getName());
-                    e.printStackTrace();
-                    LOGGER.log(Level.WARNING, "Erro ao importar sala ID " + sala.getIdSala(), e);
-                    // NÃO continuar silenciosamente - registrar erro mas continuar loop
+                    LOGGER.log(Level.WARNING,
+                            String.format("Erro ao importar sala ID %s (número=%s, bloco=%s): %s",
+                                    sala.getIdSala(), sala.getNumeroSala(), sala.getBloco(), e.getMessage()), e);
+                    // Registrar erro mas continuar loop
                 }
             }
             
@@ -502,10 +482,8 @@ public class DataImportService {
             System.out.println(">>> DEBUG: Diferença: " + (total - imported));
             
             if (imported < total) {
-                System.err.println(">>> ⚠️ AVISO: Nem todas as salas foram importadas!");
-                System.err.println(">>>    Esperado: " + total);
-                System.err.println(">>>    Importado: " + imported);
-                System.err.println(">>>    Perdidas: " + (total - imported));
+                LOGGER.warning(String.format("Nem todas as salas foram importadas (esperado=%d, importado=%d, perdidas=%d)",
+                        total, imported, total - imported));
             }
             
             listener.onProgress("Salas importadas: " + imported, 50);
@@ -514,8 +492,6 @@ public class DataImportService {
             return imported;
             
         } catch (Exception e) {
-            System.err.println(">>> ❌ ERRO ao importar salas: " + e.getMessage());
-            e.printStackTrace();
             LOGGER.log(Level.SEVERE, "Erro ao importar salas", e);
             throw new SQLException("Erro ao importar salas: " + e.getMessage(), e);
         }
@@ -681,8 +657,6 @@ public class DataImportService {
             return 1;
             
         } catch (Exception e) {
-            System.err.println(">>> ❌ ERRO ao importar inventário: " + e.getMessage());
-            e.printStackTrace();
             LOGGER.log(Level.SEVERE, "Erro ao importar inventário", e);
             throw new SQLException("Erro ao importar inventário: " + e.getMessage(), e);
         }
@@ -744,8 +718,6 @@ public class DataImportService {
                     offlineDAO.salvarUsuario(usuarioMap);
                     imported++;
                 } catch (Exception e) {
-                    System.err.println(">>> ❌ ERRO ao importar usuário ID " + usuario.getId() + ": " + e.getMessage());
-                    e.printStackTrace();
                     LOGGER.log(Level.WARNING, "Erro ao importar usuário ID " + usuario.getId(), e);
                 }
             }

@@ -1,7 +1,7 @@
 package com.inventario.sihcp;
 
 import com.inventario.sihcp.config.DatabaseConfigManager;
-import com.inventario.sihcp.ui.ConfiguracaoBancoController;
+import com.inventario.sihcp.view.ConfiguracaoBancoDialog;
 import com.inventario.sihcp.util.DatabaseConnection;
 import com.inventario.sihcp.util.SingleInstanceManager;
 import com.inventario.sihcp.view.JLogin;
@@ -20,7 +20,6 @@ import javax.swing.*;
 public class SistemaInventarioApplication {
     
     private DatabaseConfigManager configManager;
-    private ConfiguracaoBancoController configController;
     private JLogin loginFrame;
     private MainFrame mainFrame;
     
@@ -82,11 +81,16 @@ public class SistemaInventarioApplication {
      * Exibe a tela de configuração do banco de dados
      */
     public void showConfigScreen() {
-        if (configController == null) {
-            configController = new ConfiguracaoBancoController();
-            configController.setMainApp(this);
-        }
-        configController.showWindow();
+        SwingUtilities.invokeLater(() -> {
+            ConfiguracaoBancoDialog dialog = new ConfiguracaoBancoDialog(loginFrame);
+            dialog.setVisible(true);
+            if (dialog.isConfirmado()) {
+                reloadDatabaseConfig();
+                if (loginFrame == null) {
+                    showMainScreen();
+                }
+            }
+        });
     }
     
     /**
@@ -100,12 +104,6 @@ public class SistemaInventarioApplication {
      * Exibe a tela de login do sistema
      */
     public void showMainScreen() {
-        // Fechar tela de configuração se estiver aberta
-        if (configController != null) {
-            configController.dispose();
-            configController = null;
-        }
-        
         SwingUtilities.invokeLater(() -> {
             try {
                 // Criar e exibir tela de login
@@ -214,11 +212,6 @@ public class SistemaInventarioApplication {
             if (loginFrame != null) {
                 loginFrame.dispose();
                 loginFrame = null;
-            }
-            
-            if (configController != null) {
-                configController.dispose();
-                configController = null;
             }
             
             // As conexões serão fechadas automaticamente pelo pool de conexões

@@ -90,33 +90,6 @@ public class ExcelExporterTest {
                     System.out.println("A exportação não foi concluída.");
                 }
 
-                // Perguntar se deseja testar exportação alternativa
-                int opcao = JOptionPane.showConfirmDialog(
-                    frame,
-                    "Deseja testar também a exportação alternativa (CSV)?",
-                    "Teste Adicional",
-                    JOptionPane.YES_NO_OPTION
-                );
-
-                if (opcao == JOptionPane.YES_OPTION) {
-                    System.out.println("\n🔍 Testando ExcelExporterAlternativo.exportarParaExcelCSV()...");
-
-                    boolean sucessoCSV = ExcelExporterAlternativo.exportarParaExcelCSV(
-                        dadosInventario,
-                        colunas,
-                        chaves,
-                        "TESTE ALTERNATIVO - RELATÓRIO DE INVENTÁRIO (CSV)",
-                        "teste_inventario_csv_" + System.currentTimeMillis(),
-                        (JComponent) frame.getContentPane()
-                    );
-
-                    if (sucessoCSV) {
-                        System.out.println("\n✅ TESTE CSV PASSOU!");
-                    } else {
-                        System.out.println("\n❌ TESTE CSV FALHOU!");
-                    }
-                }
-
                 // Fechar frame após 2 segundos
                 javax.swing.Timer timer = new javax.swing.Timer(2000, e -> {
                     frame.dispose();

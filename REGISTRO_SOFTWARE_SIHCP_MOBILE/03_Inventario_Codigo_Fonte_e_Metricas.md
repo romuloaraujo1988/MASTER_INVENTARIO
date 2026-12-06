@@ -2,7 +2,7 @@
 
 **Diretório analisado:** `InventarioMobile/app/src/main`  
 **Versão:** 2.29.8 (Build / versionCode 84)  
-**Data da extração:** 19/11/2026 11:30:42
+**Data da extração:** 19/11/2026 11:59:07
 
 ---
 

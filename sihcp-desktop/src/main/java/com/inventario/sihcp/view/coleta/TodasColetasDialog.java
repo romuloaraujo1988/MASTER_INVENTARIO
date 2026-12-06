@@ -37,7 +37,7 @@ import com.inventario.sihcp.dao.ColetaDAO;
 import com.inventario.sihcp.dao.InventarioDAO;
 import com.inventario.sihcp.model.Coleta;
 import com.inventario.sihcp.model.Inventario;
-import com.inventario.sihcp.view.ui.StyledButtonFactory;
+import com.inventario.sihcp.view.ui.ButtonStyleFactory;
 
 /**
  * Diálogo modal que lista todas as coletas do inventário ativo (todas as salas),
@@ -108,7 +108,7 @@ public class TodasColetasDialog extends JDialog {
         JTextField campoFiltroTexto = new JTextField(20);
         campoFiltroTexto.setToolTipText("Filtrar por número ou descrição");
 
-        JButton btnFiltrar = StyledButtonFactory.create("🔍 Filtrar", new Color(52, 152, 219));
+        JButton btnFiltrar = ButtonStyleFactory.createGradientButton("🔍 Filtrar", new Color(52, 152, 219));
         btnFiltrar.setPreferredSize(new Dimension(100, 28));
 
         panelFiltro.add(lblFiltro);
@@ -176,10 +176,10 @@ public class TodasColetasDialog extends JDialog {
         JPanel panelInferior = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 10));
         panelInferior.setBackground(Color.WHITE);
 
-        JButton btnExportar = StyledButtonFactory.create("📥 Exportar CSV", new Color(46, 204, 113));
+        JButton btnExportar = ButtonStyleFactory.createGradientButton("📥 Exportar CSV", new Color(46, 204, 113));
         btnExportar.addActionListener(e -> exportarTodasColetas(modeloTodasColetas));
 
-        JButton btnFechar = StyledButtonFactory.create("❌ Fechar", new Color(108, 117, 125));
+        JButton btnFechar = ButtonStyleFactory.createGradientButton("❌ Fechar", new Color(108, 117, 125));
         btnFechar.addActionListener(e -> dispose());
 
         panelInferior.add(btnExportar);

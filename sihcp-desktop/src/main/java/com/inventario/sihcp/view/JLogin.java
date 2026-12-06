@@ -553,28 +553,7 @@ public class JLogin extends JFrame {
         ModernDialog.showMessage(this, message, title, messageType);
     }
 
-    public static void main(String args[]) {
-        // Verificar se já existe uma instância do sistema em execução
-        if (!com.inventario.sihcp.util.SingleInstanceLock.tryLock()) {
-            // Outra instância já está rodando
-            com.inventario.sihcp.util.SingleInstanceLock.showInstanceAlreadyRunningMessage();
-            System.exit(0);
-            return;
-        }
-
-        // Configurar look and feel
-        try {
-            for (UIManager.LookAndFeelInfo info : UIManager.getInstalledLookAndFeels()) {
-                if ("Nimbus".equals(info.getName())) {
-                    UIManager.setLookAndFeel(info.getClassName());
-                    break;
-                }
-            }
-        } catch (ClassNotFoundException | IllegalAccessException | InstantiationException | UnsupportedLookAndFeelException e) {
-            // Usar look and feel padrão se houver erro
-        }
-
-        SwingUtilities.invokeLater(() -> {
-            new JLogin().setVisible(true);
-        });
-    }}
+    public static void main(String[] args) {
+        com.inventario.sihcp.SistemaInventarioApplication.main(args);
+    }
+}

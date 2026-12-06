@@ -3,7 +3,6 @@ package com.inventario.sihcp.service;
 import com.inventario.sihcp.model.MobileConnection;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Service;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -16,7 +15,6 @@ import java.util.stream.Collectors;
  * @author Sistema de Inventário
  * @version 1.0.0
  */
-@Service
 public class MobileConnectionService {
     
     private static final Logger logger = LoggerFactory.getLogger(MobileConnectionService.class);

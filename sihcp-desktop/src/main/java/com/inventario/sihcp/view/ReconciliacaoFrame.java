@@ -9,9 +9,6 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
 import java.awt.HeadlessException;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.text.SimpleDateFormat;
 import java.util.List;
@@ -716,32 +713,11 @@ public class ReconciliacaoFrame extends JFrame {
     }
 
     private int buscarIdPatrimonio(String numero) throws SQLException {
-        String sql = "SELECT id FROM tabela_patrimonio WHERE numero = ?";
-        try (Connection conn = com.inventario.sihcp.util.DatabaseConnection.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setString(1, numero);
-            try (ResultSet rs = stmt.executeQuery()) {
-                if (rs.next()) {
-                    return rs.getInt("id");
-                }
-            }
-        }
-        return -1;
+        return reconciliacaoDAO.buscarIdPatrimonioPorNumero(numero);
     }
 
     private int buscarIdColetaSemEtiqueta(String descricao, int idInventario) throws SQLException {
-        String sql = "SELECT id FROM tabela_coleta WHERE descricao_item_sem_etiqueta = ? AND id_inventario = ? AND sem_etiqueta = true";
-        try (Connection conn = com.inventario.sihcp.util.DatabaseConnection.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            stmt.setString(1, descricao);
-            stmt.setInt(2, idInventario);
-            try (ResultSet rs = stmt.executeQuery()) {
-                if (rs.next()) {
-                    return rs.getInt("id");
-                }
-            }
-        }
-        return -1;
+        return reconciliacaoDAO.buscarIdColetaSemEtiqueta(descricao, idInventario);
     }
 
     private void abrirAcoesPatrimonio() {

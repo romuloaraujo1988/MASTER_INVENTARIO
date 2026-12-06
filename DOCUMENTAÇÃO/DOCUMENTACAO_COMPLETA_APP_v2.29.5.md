@@ -18,8 +18,11 @@
 6. [Segurança e Autenticação](#6-segurança-e-autenticação)
 7. [Sincronização](#7-sincronização)
 8. [Configuração Inicial](#8-configuração-inicial)
-9. [Histórico de Versões Recentes](#9-histórico-de-versões-recentes)
-10. [Documentação Relacionada](#10-documentação-relacionada)
+9. [Requisitos Funcionais (`RF-M01` a `RF-M72`)](#9-requisitos-funcionais-rf-m01-a-rf-m72)
+10. [Requisitos Não Funcionais (`RNF-01` a `RNF-28`)](#10-requisitos-não-funcionais-rnf-01-a-rnf-28)
+11. [Diagramas UML e Arquiteturais](#11-diagramas-uml-e-arquiteturais)
+12. [Histórico de Versões Recentes](#12-histórico-de-versões-recentes)
+13. [Documentação Relacionada](#13-documentação-relacionada)
 
 ---
 
@@ -398,7 +401,400 @@ Para forçar a tela de configuração novamente:
 
 ---
 
-## 9. Histórico de Versões Recentes
+## 9. Requisitos Funcionais (`RF-M01` a `RF-M72`)
+
+Todos os requisitos abaixo correspondem a funcionalidades implementadas e verificadas no código-fonte da versão `2.29.8` (`versionCode 84`).
+
+### 9.1 Autenticação, Setup Inicial e Controle de Acesso
+
+| ID | Módulo | Descrição do Requisito Funcional | Status |
+|---|---|---|---|
+| `RF-M01` | Autenticação | Permitir login com usuário e senha via API REST com emissão de JWT (Access Token + Refresh Token). | Implementado |
+| `RF-M02` | Autenticação | Permitir autenticação biométrica local (impressão digital / reconhecimento facial via AndroidX Biometric `1.1.0`). | Implementado |
+| `RF-M03` | Autenticação | Renovar automaticamente o token JWT expirado via `RefreshTokenInterceptor` de forma thread-safe. | Implementado |
+| `RF-M04` | Autenticação | Controlar sessão ativa com logout seguro (`SessionManager.logout()`) limpando credenciais e timestamps. | Implementado |
+| `RF-M05` | Autenticação | Aplicar controle de acesso baseado em perfis hierárquicos (`CONSULTA`, `COLETOR`, `SUPERVISOR`, `ADMIN`). | Implementado |
+| `RF-M66` | Setup Inicial | Exibir tela de configuração inicial dinâmica de IP/porta do servidor (`InitialSetupActivity`) com teste em `/api/mobile/health`. | Implementado |
+| `RF-M69` | Segurança | Exibir tela de recuperação controlada (`KeystoreRecoveryActivity`) caso o Android Keystore seja invalidado, além de PIN local de 6 dígitos (`PinAuthManager`). | Implementado |
+
+### 9.2 Dashboard, Estatísticas e Monitoramento ao Vivo
+
+| ID | Módulo | Descrição do Requisito Funcional | Status |
+|---|---|---|---|
+| `RF-M06` | Dashboard | Exibir KPIs do inventário ativo: total de patrimônios, coletados, pendentes e percentual de conclusão (`DashboardUiMapper`). | Implementado |
+| `RF-M07` | Dashboard | Renderizar gráficos de evolução temporal das coletas com `MPAndroidChart`. | Implementado |
+| `RF-M08` | Dashboard | Apresentar distribuição do progresso por sala e setores pendentes. | Implementado |
+| `RF-M09` | Dashboard | Suportar busca por comando de voz (`VoiceSearchManager` e `VoiceCommandParser`). | Implementado |
+| `RF-M10` | Dashboard | Exibir ranking de coletores (`TopColetorAdapter` / `RankingsFragment`). | Implementado |
+| `RF-M55` | Estatísticas | Exibir progresso consolidado e projeção de término do inventário (`OverviewFragment`). | Implementado |
+| `RF-M56` | Estatísticas | Calcular métricas de tempo médio por coleta e desempenho de captura. | Implementado |
+| `RF-M57` | Estatísticas | Exibir distribuição de coletas por método (`QR_CODE`, `BARCODE`, `MANUAL`, `DESCRICAO`, `SEM_ETIQUETA`). | Implementado |
+| `RF-M67` | Monitor Live | Conectar via WebSocket (`/ws-coletas-live`, `RealtimeColetasManager`) para exibir feed de coletas em tempo real na `CollectionViewActivity`. | Implementado |
+
+### 9.3 Coleta Patrimonial e Scanner Óptico
+
+| ID | Módulo | Descrição do Requisito Funcional | Status |
+|---|---|---|---|
+| `RF-M11` | Coleta | Registrar coleta patrimonial por leitura óptica de QR Code. | Implementado |
+| `RF-M12` | Coleta | Registrar coleta patrimonial por leitura óptica de código de barras. | Implementado |
+| `RF-M13` | Coleta | Registrar coleta manual por digitação do número de tombamento (`ManualCollectionActivity`). | Implementado |
+| `RF-M14` | Coleta | Registrar coleta por seleção de descrição com sugestões e autocomplete (`DescricaoSelectionActivity`). | Implementado |
+| `RF-M15` | Coleta | Cadastrar bens sem etiqueta com descrição, categoria e fotografia obrigatória (`ItemSemEtiquetaActivity`). | Implementado |
+| `RF-M16` | Coleta | Validar pré-coleta verificando existência e status do patrimônio no banco local/servidor (`ColetaValidator`). | Implementado |
+| `RF-M17` | Coleta | Verificar duplicidade de coleta antes da confirmação (modo híbrido servidor + banco local). | Implementado |
+| `RF-M18` | Coleta | Detectar automaticamente divergência de localização (sala encontrada diferente da sala de origem) e estado de conservação. | Implementado |
+| `RF-M19` | Coleta | Registrar a sala/localização física onde o bem foi encontrado. | Implementado |
+| `RF-M20` | Coleta | Registrar o estado de conservação do bem conforme classificação patrimonial (`BOM`, `REGULAR`, `OCIOSO`, `RECUPERAVEL`, `ANTIECONOMICO`, `IRRECUPERAVEL`). | Implementado |
+| `RF-M21` | Coleta | Capturar e anexar foto do bem (obrigatória para item sem etiqueta; opcional ou por exceção nos demais modos). | Implementado |
+| `RF-M22` | Coleta | Registrar coordenadas GPS opcionais da coleta (`NetworkLocationManager`). | Implementado |
+| `RF-M23` | Coleta | Permitir registro de observações livres associadas à coleta. | Implementado |
+| `RF-M24` | Coleta | Fornecer feedback multimodal (visual, sonoro via `SoundUtils` e tátil via `VibrationHelper`). | Implementado |
+| `RF-M25` | Coleta | Registrar métricas de tempo de leitura e preenchimento (`ScanMetricsTracker`). | Implementado |
+| `RF-M26` | Scanner | Realizar leitura contínua de QR Code via ZXing + CameraX (`ScannerActivity` / `CustomCaptureActivity`). | Implementado |
+| `RF-M27` | Scanner | Realizar leitura de códigos de barras lineares. | Implementado |
+| `RF-M28` | Scanner | Validar instantaneamente o número lido no cache local Room para resposta imediata em campo. | Implementado |
+| `RF-M29` | Scanner | Exibir foto de referência por descrição (`FotoReferenciaHelper`) para auxiliar na conferência física. | Implementado |
+| `RF-M30` | Scanner | Manter histórico cronológico local de scans realizados (`HistoricoScansActivity`). | Implementado |
+| `RF-M68` | Scanner | Exibir barra de atalhos rápidos na câmera ao vivo (*Sem etiqueta / Manual / Descrição*) via `ColetaShortcutNavigator` e permitir troca de câmera/flash. | Implementado |
+| `RF-M72` | Coleta | Permitir coleta forçada (`forcarColeta = true`) quando o usuário confirma explicitamente a recoleta de etiqueta duplicada mesmo em modo offline. | Implementado |
+
+### 9.4 Sincronização, Offline-First e Integridade
+
+| ID | Módulo | Descrição do Requisito Funcional | Status |
+|---|---|---|---|
+| `RF-M31` | Sincronização | Operar em modo 100% offline-first salvando todas as coletas localmente em Room + SQLCipher. | Implementado |
+| `RF-M32` | Sincronização | Permitir sincronização manual sob demanda (`SyncActivity` / `SyncManager`). | Implementado |
+| `RF-M33` | Sincronização | Executar sincronização periódica automática em segundo plano via WorkManager (`ColetaSyncWorker` via `SyncScheduler`). | Implementado |
+| `RF-M34` | Sincronização | Enviar coletas pendentes em lote (`POST /api/mobile/coletas/batch`) para reduzir latência e tráfego. | Implementado |
+| `RF-M35` | Sincronização | Aplicar fallback individual automático caso o envio em lote falhe parcialmente. | Implementado |
+| `RF-M36` | Sincronização | Aplicar retentativa automática com backoff exponencial em falhas temporárias de rede. | Implementado |
+| `RF-M37` | Sincronização | Monitorar qualidade da conexão e reconexão automática (`NetworkQualityMonitor`, `NetworkConnectivityObserver`). | Implementado |
+| `RF-M38` | Sincronização | Realizar upload multipart de fotos de coleta em segundo plano via `PhotoSyncWorker` (preferencialmente Wi-Fi). | Implementado |
+| `RF-M39` | Sincronização | Sincronizar cache local de fotos de referência e sugestões de descrição (`SincronizarFotosReferenciaUseCase`, `SincronizarSugestoesDescricaoUseCase`). | Implementado |
+| `RF-M40` | Sincronização | Exibir indicador global de conectividade (`OfflineIndicator`) e contagem de pendências/erros. | Implementado |
+| `RF-M41` | Sincronização | Listar e diagnosticar coletas pendentes e com erro (`PendingCollectionsActivity`). | Implementado |
+| `RF-M42` | Sincronização | Permitir reenvio individual ou exclusão de coleta pendente com erro recuperável (`ReenviarColetaUseCase`, `ExcluirColetaPendenteUseCase`). | Implementado |
+| `RF-M70` | Sincronização | Validar coletas excluídas no servidor em modo híbrido online/offline e limpar registros órfãos locais durante o sync. | Implementado |
+| `RF-M71` | Integridade | Garantir idempotência no reenvio de coletas via `clienteUuid` (Room v19) e enviar valores reais de divergência para recálculo no servidor. | Implementado |
+
+### 9.5 Inventário, Salas, Filtros, Exportação e Configurações
+
+| ID | Módulo | Descrição do Requisito Funcional | Status |
+|---|---|---|---|
+| `RF-M43` | Salas | Listar salas com paginação eficiente via Paging 3 (`SalaPagingSource`, `SalaSelectionActivity`). | Implementado |
+| `RF-M44` | Salas | Permitir busca rápida de salas por nome ou código. | Implementado |
+| `RF-M45` | Salas | Filtrar salas por setor organizacional. | Implementado |
+| `RF-M46` | Filtros | Filtrar listagens de inventário e coletas por status (`Todos`, `Coletados`, `Pendentes`, `Divergências`). | Implementado |
+| `RF-M47` | Filtros | Filtrar patrimônios por sala e setor (`FiltrosActivity`, `InventarioPorSalaFragment`). | Implementado |
+| `RF-M48` | Filtros | Filtrar patrimônios por servidor responsável (`InventarioPorResponsavelFragment`). | Implementado |
+| `RF-M49` | Filtros | Realizar busca rápida por número de tombamento ou descrição (`QuickSearchActivity`). | Implementado |
+| `RF-M50` | Exportação | Gerar e compartilhar relatório de auditoria em PDF (`PdfGenerator` / iText 7) com estatísticas. | Implementado |
+| `RF-M51` | Exportação | Exportar relatório em formato Excel (`ExcelGenerator`). | Implementado |
+| `RF-M52` | Exportação | Exportar relatório em formato CSV (`CsvGenerator`). | Implementado |
+| `RF-M53` | Exportação | Baixar relatório fotográfico de itens sem etiqueta em PDF/Excel (restrito a `SUPERVISOR` e `ADMIN`, via `@DownloadClient`). | Implementado |
+| `RF-M54` | Exportação | Aplicar filtros de sala e status na exportação de relatórios (`ExportFragment`). | Implementado |
+| `RF-M58` | Configurações | Permitir alteração do endereço/porta do servidor na tela de configurações (`SettingsActivity`). | Implementado |
+| `RF-M59` | Configurações | Habilitar/desabilitar sincronização automática em segundo plano. | Implementado |
+| `RF-M60` | Configurações | Restringir sincronização automática apenas a redes Wi-Fi. | Implementado |
+| `RF-M61` | Configurações | Executar diagnóstico de conectividade e latência com o servidor (`NetworkDiagnosticActivity`). | Implementado |
+| `RF-M62` | Configurações | Permitir limpeza controlada de cache local de inventários antigos (`LimparCacheDeOutrosInventariosUseCase`). | Implementado |
+| `RF-M63` | Inventário | Identificar e vincular automaticamente o inventário ativo retornado pelo servidor. | Implementado |
+| `RF-M64` | Inventário | Visualizar acervo e coletas em abas (`InventarioTabsActivity` e `ColetasUnificadaActivity`). | Implementado |
+| `RF-M65` | Inventário | Exibir tela de detalhes completos do patrimônio com atalho para coleta direta (`PatrimonioDetailActivity`). | Implementado |
+
+---
+
+## 10. Requisitos Não Funcionais (`RNF-01` a `RNF-28`)
+
+| ID | Categoria | Requisito Não Funcional | Especificação / Verificação |
+|---|---|---|---|
+| `RNF-01` | Desempenho | Tempo de autenticação | Login online concluído em `< 2 s` em rede institucional estável. |
+| `RNF-02` | Desempenho | Tempo de leitura óptica | Decodificação de QR Code/Barcode e validação local em `< 1 s`. |
+| `RNF-03` | Desempenho | Busca local em acervo amplo | Consultas indexadas no Room sobre `10.000+` patrimônios em `< 100 ms`. |
+| `RNF-04` | Desempenho | Sincronização em lote | Envio de lote com 50 coletas em `< 5 s`. |
+| `RNF-05` | Desempenho | Tempo de inicialização | Carregamento inicial do app em `< 3 s`. |
+| `RNF-06` | Desempenho | Geração local de relatórios | Exportação de PDF/Excel/CSV em `< 10 s` (com timeouts de 300s/360s no `@DownloadClient` para relatórios fotográficos do servidor). |
+| `RNF-07` | Desempenho | Consumo de memória | Operação regular abaixo de `150 MB` de RAM com paginação Paging 3. |
+| `RNF-08` | Segurança | Criptografia do banco local | Banco SQLite (`inventario_offline_secure.db`, v19) criptografado com **SQLCipher 4.6.1 (AES-256)**. |
+| `RNF-09` | Segurança | Proteção de chaves em hardware | Passphrase aleatória de 256 bits gerada por instalação (`SecureRandom`) e armazenada via **Android Keystore** (`SqlCipherKeyManager`). |
+| `RNF-10` | Segurança | Proteção de credenciais | Tokens JWT e preferências sensíveis criptografados com `EncryptedSharedPreferences` (`AES256_GCM` / `AES256_SIV`, Google Tink). |
+| `RNF-11` | Segurança | Segurança em trânsito | Comunicação via HTTPS/TLS controlada por `network_security_config.xml` (CAs confiáveis do sistema). |
+| `RNF-12` | Segurança | Proteção de binário | Build `release` com R8 (`minifyEnabled true`, `shrinkResources true`), `proguard-rules.pro` e sanitização de logs (`LogSanitizer` + `HttpLoggingInterceptor.Level.NONE`). |
+| `RNF-13` | Segurança | Proteção contra extração | `android:allowBackup="false"`, `backup_rules.xml` e `data_extraction_rules.xml` bloqueando cópia não criptografada. |
+| `RNF-14` | Segurança | Trilha de auditoria | Registro local de auditoria em `LogColetaEntity`, `HistoricoScanEntity` e `AuditService`. |
+| `RNF-15` | Confiabilidade | Disponibilidade offline | 100% das operações de coleta disponíveis sem acesso à rede (offline-first). |
+| `RNF-16` | Confiabilidade | Integridade de migrações | `15` migrações explícitas (`v4 -> v19`) sem `fallbackToDestructiveMigration()`, prevenindo perda silenciosa de coletas. |
+| `RNF-17` | Confiabilidade | Tolerância a falhas e reenvio | Backoff exponencial no WorkManager, fallback individual e idempotência por `clienteUuid`. |
+| `RNF-18` | Confiabilidade | Recuperação de Keystore | Tratamento global em `InventarioMobileApplication` encaminhando falhas de Keystore à `KeystoreRecoveryActivity`. |
+| `RNF-19` | Usabilidade | Padrão visual | Interface baseada em **Material Design 3** em Português (BR). |
+| `RNF-20` | Usabilidade | Feedback operacional | Confirmação visual, sonora e tátil imediata na leitura óptica e registro de divergência. |
+| `RNF-21` | Usabilidade | Ergonomia em campo | Orientação retrato (`portrait`) padronizada e ajuste automático de teclado (`adjustResize`). |
+| `RNF-22` | Compatibilidade | Versões Android | Compatível com `minSdk 23` (Android 6.0) até `targetSdk 34` / `compileSdk 34` (Android 14). |
+| `RNF-23` | Compatibilidade | Hardware mínimo | Dispositivos ARM64 / x86_64 com câmera traseira e mínimo de `2 GB` de RAM. |
+| `RNF-24` | Manutenibilidade | Arquitetura desacoplada | Clean Architecture + MVVM + Dagger Hilt `2.48` com `346` arquivos Kotlin em `src/main` (`60.621` linhas) e `181` arquivos XML. |
+| `RNF-25` | Manutenibilidade | Qualidade e testes | Suíte de `50` arquivos de teste (`46` unitários + `4` instrumentados) com JUnit 4, Kotest, jqwik (Property-Based Testing) e MockK. |
+| `RNF-26` | Conformidade Legal | Normas patrimoniais federais | Atendimento à **IN SEDAP nº 205/1988** e ao **Decreto nº 12.785/2025** (inventário e classificação de bens móveis). |
+| `RNF-27` | Conformidade Legal | Propriedade intelectual | Documentação estruturada conforme **Lei nº 9.609/1998** e **IN INPI/PR nº 099/2019** (guarda com hash `SHA-512`). |
+| `RNF-28` | Portabilidade | Independência de IP fixo | Configuração dinâmica do endpoint do servidor sem recompilação de APK (`ServerConfigManager`). |
+
+---
+
+## 11. Diagramas UML e Arquiteturais
+
+### 11.1 Diagrama de Casos de Uso (UML)
+
+O diagrama abaixo representa os atores do ecossistema **SIHCP Mobile** (com herança hierárquica de perfis RBAC: `Consulta -> Coletor -> Supervisor -> Administrador`) e os casos de uso disponíveis no aplicativo, bem como a interação com o ator externo `Servidor SIHCP`.
+
+<!-- DIAGRAM: 01_casos_de_uso.png | Figura 1 — Diagrama de Casos de Uso (UML) do SIHCP Mobile com perfis RBAC -->
+
+```mermaid
+flowchart LR
+    CONS(["Consulta"])
+    COL(["Coletor"])
+    SUP(["Supervisor"])
+    ADM(["Administrador"])
+    SRV(["Servidor SIHCP"])
+
+    CONS --- UC_AUTH(("Autenticar\nJWT / Biometria / PIN"))
+    CONS --- UC_DASH(("Consultar Dashboard\ne Inventário"))
+    CONS --- UC_BUSCA(("Busca Rápida /\nFiltros / Voz"))
+
+    COL --- UC_COL(("Coletar Patrimônio\nQR / Barcode / Manual /\nDescrição / Sem Etiqueta"))
+    COL --- UC_DIV(("Detectar Divergência\ne Anexar Foto"))
+    COL --- UC_SYNC(("Sincronizar Coletas\nOffline / Batch"))
+
+    SUP --- UC_LIVE(("Monitorar Coletas\nao Vivo WebSocket"))
+    SUP --- UC_EXP(("Exportar Relatórios\nPDF / Excel / CSV /\nFotográfico"))
+
+    ADM --- UC_CFG(("Configurar Servidor\ne Diagnóstico de Rede"))
+
+    UC_COL -. "«include»" .-> UC_DIV
+    UC_SYNC --- SRV
+    UC_LIVE --- SRV
+    UC_AUTH --- SRV
+```
+
+### 11.2 Diagrama de Arquitetura em Camadas (Clean Architecture + MVVM + Hilt)
+
+<!-- DIAGRAM: 02_arquitetura_camadas.png | Figura 2 — Arquitetura em Camadas (Clean Architecture + MVVM + Hilt) da base v2.29.8 -->
+
+```mermaid
+flowchart TB
+    subgraph PRES["Camada de Apresentação (26 Activities · 8 Fragments · 22 ViewModels)"]
+        UI["Activities / Fragments (@AndroidEntryPoint)"]
+        VM["ViewModels (@HiltViewModel + StateFlow)"]
+        MAP_UI["DashboardUiMapper · ColetaShortcutNavigator · Adapters Paging 3"]
+    end
+
+    subgraph DOM["Camada de Domínio (Kotlin Puro)"]
+        UC["34 UseCases (RegistrarColeta, SincronizarColetasPendentes, GerarRelatorio...)"]
+        MOD["27 Domain Models + ColetaValidator"]
+        REPO_IF["11 Repository Interfaces"]
+    end
+
+    subgraph DATA["Camada de Dados e Persistência"]
+        REPO["14 Repository Implementations (Offline-First)"]
+        ROOM["Room v19 + SQLCipher 4.6.1 (10 Entidades · 11 DAOs · 15 Migrações)"]
+        RETRO["11 Retrofit APIs + WebSocket (/ws-coletas-live)"]
+        EXP["PdfGenerator (iText 7) · ExcelGenerator · CsvGenerator"]
+    end
+
+    subgraph INFRA["Infraestrutura, Segurança e Background (13 Módulos Hilt)"]
+        WORK["2 Workers: ColetaSyncWorker · PhotoSyncWorker"]
+        SEC["5 Security: SqlCipherKeyManager · KeystoreRecovery · Biometric · PIN · LogSanitizer"]
+        NET["7 Network + 4 Sync: RefreshTokenInterceptor · OfflineFallback · SyncScheduler"]
+    end
+
+    UI --> VM --> UC --> REPO_IF -.-> REPO
+    REPO --> ROOM
+    REPO --> RETRO
+    REPO --> EXP
+    WORK --> UC
+    SEC --> ROOM
+    NET --> RETRO
+```
+
+### 11.3 Diagrama de Sequência — Coleta Offline-First e Sincronização Resiliente
+
+<!-- DIAGRAM: 03_sequencia_coleta_sync.png | Figura 3 — Diagrama de Sequência: Coleta em Campo (Offline-First) e Sincronização Batch com Fallback -->
+
+```mermaid
+sequenceDiagram
+    actor Coletor
+    participant UI as Scanner / UI
+    participant UC as RegistrarColetaUseCase
+    participant DB as Room + SQLCipher (v19)
+    participant WK as ColetaSyncWorker
+    participant API as Servidor SIHCP (REST)
+
+    Coletor->>UI: Lê QR Code / Informa tombamento
+    UI->>UC: registrar(numero, salaId, estado, foto, forcarColeta)
+    UC->>DB: Verifica duplicidade local e compara sala de origem
+    DB-->>UC: Resultado da validação + flag divergencia
+    UC->>DB: Salva ColetaEntity (clienteUuid, sincronizado=false)
+    DB-->>UI: Confirmação local imediata (< 1s)
+    UI-->>Coletor: Feedback visual + som + vibração
+
+    Note over WK,API: Quando há rede disponível (WorkManager / Sync manual)
+    WK->>DB: Busca coletas pendentes (sincronizado=false)
+    DB-->>WK: Lote de coletas com clienteUuid
+    WK->>API: POST /api/mobile/coletas/batch (Bearer JWT)
+    alt Lote aceito (HTTP 200)
+        API-->>WK: Lista de IDs sincronizados (idempotente)
+        WK->>DB: Marca sincronizado=true + atualiza timestamp
+    else Falha parcial no lote
+        WK->>API: Fallback individual POST /api/mobile/coletas
+        API-->>WK: Confirmação por item ou erro recuperável (backoff)
+    end
+```
+
+### 11.4 Diagrama de Estados — Ciclo de Vida de uma Coleta Local (`ColetaEntity`)
+
+<!-- DIAGRAM: 04_estados_coleta.png | Figura 4 — Diagrama de Estados: Ciclo de Vida de uma Coleta Local (ColetaEntity) -->
+
+```mermaid
+stateDiagram-v2
+    [*] --> Capturada : Scan QR / Manual / Descrição / Sem Etiqueta
+    Capturada --> Validada : Patrimônio válido e sem duplicata
+    Capturada --> Divergente : Sala ou estado diferente do cadastro
+    Capturada --> PendenteLocal : Forçar coleta offline (forcarColeta=true)
+    Validada --> PendenteLocal : Salva no Room (sincronizado=false, clienteUuid)
+    Divergente --> PendenteLocal : Salva com flag divergencia=true
+    PendenteLocal --> EmSincronizacao : ColetaSyncWorker / Sync Manual
+    EmSincronizacao --> Sincronizada : HTTP 200 (Batch ou Individual)
+    EmSincronizacao --> ErroRecuperavel : Timeout / Sem rede / HTTP 5xx
+    ErroRecuperavel --> EmSincronizacao : Backoff exponencial / Reenvio manual
+    Sincronizada --> RemovidaNoServidor : Excluída no Desktop/Web
+    RemovidaNoServidor --> [*] : Limpeza automática no próximo sync
+    Sincronizada --> [*]
+```
+
+### 11.5 Diagrama Entidade-Relacionamento (DER) — Banco Local Room v19
+
+O banco local `inventario_offline_secure.db` (versão `19`, criptografado com SQLCipher `4.6.1`) mantém `10` entidades Room e `11` DAOs ativos:
+
+<!-- DIAGRAM: 05_der_banco_room.png | Figura 5 — Diagrama Entidade-Relacionamento (DER) do Banco Local Room v19 (SQLCipher) -->
+
+```mermaid
+erDiagram
+    SALA ||--o{ PATRIMONIO : "abriga (idSala)"
+    RESPONSAVEL ||--o{ PATRIMONIO : "responde (idResponsavel)"
+    PATRIMONIO ||--o{ COLETA : "inventariado em"
+    SALA ||--o{ COLETA : "encontrado em (idSala)"
+    COLETA ||--o{ LOG_COLETA : "audita"
+    SINCRONIZACAO ||--o{ SYNC_LOG : "registra"
+
+    PATRIMONIO {
+        long id PK
+        string numero UK
+        string descricao
+        string marca
+        int idSala FK
+        int idResponsavel FK
+        boolean coletado
+    }
+    SALA {
+        int id PK
+        string nome
+        string codigo
+        string setor
+    }
+    RESPONSAVEL {
+        int id PK
+        string nome
+        string matricula
+    }
+    COLETA {
+        long id PK
+        string clienteUuid UK
+        long idPatrimonio FK
+        int idSala FK
+        string estadoConservacao
+        boolean divergencia
+        boolean semEtiqueta
+        boolean sincronizado
+        long dataColeta
+    }
+    SINCRONIZACAO {
+        long id PK
+        string tipo
+        string status
+        int totalItens
+        long dataInicio
+    }
+    SYNC_LOG {
+        long id PK
+        long sincronizacaoId FK
+        string nivel
+        string mensagem
+    }
+    LOG_COLETA {
+        long id PK
+        long coletaId FK
+        string acao
+        long timestamp
+    }
+    HISTORICO_SCAN {
+        long id PK
+        string codigo
+        string tipoScan
+        long dataHora
+    }
+    FOTO_REFERENCIA {
+        long id PK
+        string descricao
+        string caminhoLocal
+    }
+    SUGESTAO_DESCRICAO {
+        long id PK
+        string descricao
+        int frequencia
+    }
+```
+
+### 11.6 Diagrama de Implantação e Integração do Ecossistema SIHCP
+
+<!-- DIAGRAM: 06_implantacao_ecossistema.png | Figura 6 — Diagrama de Implantação e Integração do Ecossistema SIHCP (Mobile, Servidor, PostgreSQL e Desktop) -->
+
+```mermaid
+flowchart LR
+    subgraph MOB["Dispositivo Android (SIHCP Mobile v2.29.8)"]
+        APP["APK Assinado (R8 + ProGuard)"]
+        SQLC["Room v19 + SQLCipher (AES-256)"]
+        KS["Android Keystore + EncryptedPrefs"]
+        WM["WorkManager (ColetaSync / PhotoSync)"]
+        APP --- SQLC
+        APP --- KS
+        APP --- WM
+    end
+
+    subgraph SRV["Servidor Institucional IFMT (sihcp-server)"]
+        API["Spring Boot REST API (/api/mobile)"]
+        WS["WebSocket Broker (/ws-coletas-live)"]
+        AUTH["JWT + RBAC Security Filter"]
+        API --- AUTH
+        WS --- AUTH
+    end
+
+    subgraph DB["Persistência Central"]
+        PG[("PostgreSQL\nsispatrimonio")]
+        FS[("Storage de Fotos\n(Multipart)")]
+    end
+
+    subgraph DESK["Estação Patrimonial"]
+        SWING["SIHCP Desktop (Java Swing)"]
+    end
+
+    MOB <-->|"HTTPS / TLS + JWT"| API
+    MOB <-->|"WSS / WebSocket"| WS
+    API <-->|"JPA / JDBC"| PG
+    API <--> FS
+    SWING <-->|"JDBC"| PG
+```
+
+---
+
+## 12. Histórico de Versões Recentes
 
 ### v2.29.8 (03/06/2026 – 13/11/2026 — Build 84) — Coleta Forçada Offline & Limpeza Completa de Código Inutilizado
 - **Coleta forçada em modo offline (`forcarColeta`):** `ColetaRepositoryImpl`, `RegistrarColetaUseCase`, `ManualCollectionActivity`/`ViewModel` e `ScannerActivity`/`ViewModel` passaram a honrar a decisão explícita do usuário de forçar coleta de etiqueta duplicada mesmo quando offline.
@@ -464,7 +860,7 @@ Para forçar a tela de configuração novamente:
 
 ---
 
-## 10. Documentação Relacionada
+## 13. Documentação Relacionada
 
 ### Manuais por Público
 

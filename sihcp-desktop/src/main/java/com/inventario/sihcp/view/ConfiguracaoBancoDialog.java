@@ -1,6 +1,6 @@
 package com.inventario.sihcp.view;
 
-import com.inventario.sihcp.view.ui.ModernButtons;
+import com.inventario.sihcp.view.ui.ButtonStyleFactory;
 import com.inventario.sihcp.config.DatabaseConfig;
 import com.inventario.sihcp.config.DatabaseConfigManager;
 import com.inventario.sihcp.util.DatabaseConnection;
@@ -142,11 +142,11 @@ public class ConfiguracaoBancoDialog extends JDialog {
         
         // Painel de botões
         JPanel painelBotoes = new JPanel(new FlowLayout());
-        btnTestar = ModernButtons.secondary("Testar Conexão");
-        btnSalvar = ModernButtons.primary("Salvar");
-        btnCancelar = ModernButtons.muted("Cancelar");
-        JButton btnLimpar = ModernButtons.danger("Limpar Config");
-        JButton btnAjuda = ModernButtons.info("📖 Ajuda");
+        btnTestar = ButtonStyleFactory.createSuccessButton("Testar Conexão");
+        btnSalvar = ButtonStyleFactory.createPrimaryButton("Salvar");
+        btnCancelar = ButtonStyleFactory.createMutedButton("Cancelar");
+        JButton btnLimpar = ButtonStyleFactory.createDangerButton("Limpar Config");
+        JButton btnAjuda = ButtonStyleFactory.createInfoButton("📖 Ajuda");
         
         btnAjuda.setToolTipText("Abrir guia de configuração PostgreSQL remoto");
         

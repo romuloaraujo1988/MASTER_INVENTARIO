@@ -7,8 +7,8 @@ import com.inventario.sihcp.dto.FormatoExportacao;
 import com.inventario.sihcp.dao.InventarioDAO;
 import com.inventario.sihcp.model.Inventario;
 import com.inventario.sihcp.service.HistoricoColetaService;
-import com.inventario.sihcp.ui.HistoricoTableModel;
-import com.inventario.sihcp.ui.HistoricoTableCellRenderer;
+import com.inventario.sihcp.view.components.HistoricoTableModel;
+import com.inventario.sihcp.view.components.HistoricoTableCellRenderer;
 
 import javax.swing.*;
 import javax.swing.border.TitledBorder;

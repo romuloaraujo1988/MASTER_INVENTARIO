@@ -3,7 +3,6 @@ package com.inventario.sihcp.service;
 import com.inventario.sihcp.dao.RelatorioColetaDAO;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.Date;
@@ -16,7 +15,6 @@ import java.util.Map;
  * @author Sistema de Inventário
  * @version 1.0.0
  */
-@Service
 public class RelatorioService {
 
     private static final Logger logger = LoggerFactory.getLogger(RelatorioService.class);

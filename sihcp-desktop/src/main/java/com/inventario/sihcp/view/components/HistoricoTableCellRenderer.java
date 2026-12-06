@@ -1,4 +1,4 @@
-package com.inventario.sihcp.ui;
+package com.inventario.sihcp.view.components;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableCellRenderer;

@@ -1,4 +1,4 @@
-package com.inventario.sihcp.ui;
+package com.inventario.sihcp.view.components;
 
 import com.inventario.sihcp.dto.HistoricoColetaDTO;
 

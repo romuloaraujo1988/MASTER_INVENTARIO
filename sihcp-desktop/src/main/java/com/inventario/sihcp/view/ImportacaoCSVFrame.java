@@ -2,6 +2,7 @@ package com.inventario.sihcp.view;
 
 import com.inventario.sihcp.model.PerfilUsuario;
 import com.inventario.sihcp.model.Usuario;
+import com.inventario.sihcp.service.ImportacaoAjusteService;
 import com.inventario.sihcp.util.*;
 import com.inventario.sihcp.util.ImportacaoCSV.RelatorioImportacao;
 import com.inventario.sihcp.view.ui.ButtonStyleFactory;
@@ -12,9 +13,6 @@ import javax.swing.border.EmptyBorder;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import java.awt.*;
 import java.io.File;
-import java.sql.Connection;
-import java.sql.Statement;
-import java.sql.ResultSet;
 
 /**
  * Versão refatorada do ImportacaoCSVFrame usando classes utilitárias
@@ -616,65 +614,7 @@ public class ImportacaoCSVFrame extends JFrame {
     }
 
     private String gerarRelatorioAjustes() {
-        StringBuilder relatorio = new StringBuilder();
-
-        // ✅ Usando ConnectionManager para conexão
-        Connection conn = null;
-        try {
-            conn = ConnectionManager.getConnection();
-
-            // Patrimônios sem responsável
-            String sqlSemResponsavel = "SELECT COUNT(*) FROM TABELA_PATRIMONIO WHERE ID_RESPONSAVEL IS NULL";
-            Statement stmt = conn.createStatement();
-            ResultSet rs = stmt.executeQuery(sqlSemResponsavel);
-            int semResponsavel = 0;
-            if (rs.next()) {
-                semResponsavel = rs.getInt(1);
-            }
-            rs.close();
-
-            // Patrimônios sem sala
-            String sqlSemSala = "SELECT COUNT(*) FROM TABELA_PATRIMONIO WHERE ID_SALA IS NULL";
-            rs = stmt.executeQuery(sqlSemSala);
-            int semSala = 0;
-            if (rs.next()) {
-                semSala = rs.getInt(1);
-            }
-            rs.close();
-
-            // Patrimônios sem estado de conservação
-            String sqlSemEstado = "SELECT COUNT(*) FROM TABELA_PATRIMONIO WHERE ESTADO_CONSERVACAO IS NULL OR ESTADO_CONSERVACAO = ''";
-            rs = stmt.executeQuery(sqlSemEstado);
-            int semEstado = 0;
-            if (rs.next()) {
-                semEstado = rs.getInt(1);
-            }
-            rs.close();
-
-            stmt.close();
-
-            if (semResponsavel > 0 || semSala > 0 || semEstado > 0) {
-                relatorio.append("Patrimônios que precisam de ajustes:\n");
-                if (semResponsavel > 0) {
-                    relatorio.append(String.format("• %d sem responsável\n", semResponsavel));
-                }
-                if (semSala > 0) {
-                    relatorio.append(String.format("• %d sem sala\n", semSala));
-                }
-                if (semEstado > 0) {
-                    relatorio.append(String.format("• %d sem estado de conservação\n", semEstado));
-                }
-            }
-
-        } catch (Exception e) {
-            // ✅ Usando ExceptionHandler para log de erro
-            System.err.println("Erro ao gerar relatório de ajustes: " + e.getMessage());
-        } finally {
-            // ✅ Usando ConnectionManager para fechar conexão
-            ConnectionManager.closeConnection(conn);
-        }
-
-        return relatorio.toString();
+        return ImportacaoAjusteService.gerarRelatorioAjustes();
     }
 
     private void mostrarRelatorioDetalhado(RelatorioImportacao relatorio, String relatorioAjustes) {
@@ -754,70 +694,7 @@ public class ImportacaoCSVFrame extends JFrame {
     }
 
     private String gerarListaPatrimoniosParaAjuste() {
-        StringBuilder lista = new StringBuilder();
-        Connection conn = null;
-
-        try {
-            conn = ConnectionManager.getConnection(); // ✅ Usando ConnectionManager
-
-            // Listar patrimônios sem responsável (primeiros 20)
-            lista.append("\nPATRIMÔNIOS SEM RESPONSÁVEL (primeiros 20):\n");
-            String sql = "SELECT numero, descricao FROM TABELA_PATRIMONIO " +
-                    "WHERE id_responsavel IS NULL LIMIT 20";
-            Statement stmt = conn.createStatement();
-            ResultSet rs = stmt.executeQuery(sql);
-            int count = 0;
-            while (rs.next()) {
-                count++;
-                lista.append(String.format("  %d. %s - %s\n",
-                        count, rs.getString("numero"), rs.getString("descricao")));
-            }
-            if (count == 0) {
-                lista.append("  ✓ Nenhum patrimônio sem responsável\n");
-            }
-            rs.close();
-
-            // Listar patrimônios sem sala (primeiros 20)
-            lista.append("\nPATRIMÔNIOS SEM SALA (primeiros 20):\n");
-            sql = "SELECT numero, descricao FROM TABELA_PATRIMONIO " +
-                    "WHERE id_sala IS NULL LIMIT 20";
-            rs = stmt.executeQuery(sql);
-            count = 0;
-            while (rs.next()) {
-                count++;
-                lista.append(String.format("  %d. %s - %s\n",
-                        count, rs.getString("numero"), rs.getString("descricao")));
-            }
-            if (count == 0) {
-                lista.append("  ✓ Nenhum patrimônio sem sala\n");
-            }
-            rs.close();
-
-            // Listar patrimônios sem estado (primeiros 20)
-            lista.append("\nPATRIMÔNIOS SEM ESTADO DE CONSERVAÇÃO (primeiros 20):\n");
-            sql = "SELECT numero, descricao FROM TABELA_PATRIMONIO " +
-                    "WHERE estado_conservacao IS NULL OR estado_conservacao = '' LIMIT 20";
-            rs = stmt.executeQuery(sql);
-            count = 0;
-            while (rs.next()) {
-                count++;
-                lista.append(String.format("  %d. %s - %s\n",
-                        count, rs.getString("numero"), rs.getString("descricao")));
-            }
-            if (count == 0) {
-                lista.append("  ✓ Nenhum patrimônio sem estado de conservação\n");
-            }
-            rs.close();
-
-            stmt.close();
-
-        } catch (Exception e) {
-            lista.append("\nErro ao gerar lista detalhada: " + e.getMessage() + "\n");
-        } finally {
-            ConnectionManager.closeConnection(conn); // ✅ Usando ConnectionManager
-        }
-
-        return lista.toString();
+        return ImportacaoAjusteService.gerarListaPatrimoniosParaAjuste();
     }
 
     private void exportarRelatorio(String conteudo) {

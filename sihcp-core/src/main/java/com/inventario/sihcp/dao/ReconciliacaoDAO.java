@@ -491,4 +491,43 @@ public class ReconciliacaoDAO {
             stmt.executeUpdate();
         }
     }
+
+    /**
+     * Busca o ID do patrimônio pelo número.
+     *
+     * @return ID encontrado ou -1 se não existir
+     */
+    public int buscarIdPatrimonioPorNumero(String numero) throws SQLException {
+        String sql = "SELECT id FROM tabela_patrimonio WHERE numero = ?";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, numero);
+            try (ResultSet rs = stmt.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getInt("id");
+                }
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Busca o ID de uma coleta sem etiqueta pela descrição e inventário.
+     *
+     * @return ID encontrado ou -1 se não existir
+     */
+    public int buscarIdColetaSemEtiqueta(String descricao, int idInventario) throws SQLException {
+        String sql = "SELECT id FROM tabela_coleta WHERE descricao_item_sem_etiqueta = ? AND id_inventario = ? AND sem_etiqueta = true";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setString(1, descricao);
+            stmt.setInt(2, idInventario);
+            try (ResultSet rs = stmt.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getInt("id");
+                }
+            }
+        }
+        return -1;
+    }
 }

@@ -13,7 +13,7 @@ import com.inventario.sihcp.model.Usuario;
 import com.inventario.sihcp.offline.ColetaOfflineService;
 import com.inventario.sihcp.offline.OfflineManager;
 import com.inventario.sihcp.util.SoundNotification;
-import com.inventario.sihcp.view.ui.StyledButtonFactory;
+import com.inventario.sihcp.view.ui.ButtonStyleFactory;
 
 import java.awt.*;
 import java.awt.event.ActionEvent;
@@ -203,7 +203,7 @@ public class ColetaNormalPanel extends JPanel {
         });
 
         // Botão de busca com design moderno
-        btnBuscar = StyledButtonFactory.create("🔍 Buscar", new Color(52, 152, 219));
+        btnBuscar = ButtonStyleFactory.createGradientButton("🔍 Buscar", new Color(52, 152, 219));
 
         // Painel de informações do item pesquisado com design moderno
         panelInfoItem = new JPanel(new GridBagLayout());
@@ -280,7 +280,7 @@ public class ColetaNormalPanel extends JPanel {
         });
 
         // Botão coletar com design moderno - DESTAQUE MAIOR
-        btnColetar = StyledButtonFactory.create("✅ Registrar", new Color(46, 204, 113));
+        btnColetar = ButtonStyleFactory.createGradientButton("✅ Registrar", new Color(46, 204, 113));
         btnColetar.setPreferredSize(new Dimension(200, 45)); // Aumentado para 200x45
         btnColetar.setMinimumSize(new Dimension(200, 45));
         btnColetar.setEnabled(false);
@@ -304,7 +304,7 @@ public class ColetaNormalPanel extends JPanel {
         });
 
         // Botão remover item com design moderno
-        btnRemoverItem = StyledButtonFactory.create("🗑️ Remover", new Color(231, 76, 60));
+        btnRemoverItem = ButtonStyleFactory.createGradientButton("🗑️ Remover", new Color(231, 76, 60));
         btnRemoverItem.setEnabled(false);
         btnRemoverItem.setToolTipText("Clique para remover o item selecionado (apenas Admin/Supervisor)");
 
@@ -330,12 +330,12 @@ public class ColetaNormalPanel extends JPanel {
         }
 
         // Botão para finalizar coleta na sala com design moderno
-        btnFinalizarColeta = StyledButtonFactory.create("🏁 Finalizar", new Color(40, 167, 69));
+        btnFinalizarColeta = ButtonStyleFactory.createGradientButton("🏁 Finalizar", new Color(40, 167, 69));
         btnFinalizarColeta.setEnabled(false);
         btnFinalizarColeta.setToolTipText("Marcar a coleta desta sala como finalizada");
 
         // Botão para reabrir coleta da sala (apenas admin/supervisor)
-        btnReabrirColeta = StyledButtonFactory.create("⚠️ Reabrir", new Color(255, 193, 7));
+        btnReabrirColeta = ButtonStyleFactory.createGradientButton("⚠️ Reabrir", new Color(255, 193, 7));
         btnReabrirColeta.setPreferredSize(new Dimension(140, 35));
         btnReabrirColeta.setEnabled(false);
         btnReabrirColeta.setToolTipText("Reabrir uma sala finalizada para permitir novas coletas (Admin/Supervisor)");
@@ -350,7 +350,7 @@ public class ColetaNormalPanel extends JPanel {
                         : "null"));
 
         // Botão para ver todas as coletas do inventário
-        btnVerTodasColetas = StyledButtonFactory.create("📋 Ver Todas", new Color(52, 152, 219));
+        btnVerTodasColetas = ButtonStyleFactory.createGradientButton("📋 Ver Todas", new Color(52, 152, 219));
         btnVerTodasColetas.setPreferredSize(new Dimension(140, 35));
         btnVerTodasColetas.setEnabled(true);
         btnVerTodasColetas.setToolTipText("Ver todas as coletas do inventário atual (todas as salas)");

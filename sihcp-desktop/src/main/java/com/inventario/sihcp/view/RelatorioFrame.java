@@ -433,7 +433,7 @@ public class RelatorioFrame extends JFrame {
                 BorderFactory.createLineBorder(new Color(200, 0, 0), 2),
                 BorderFactory.createEmptyBorder(2, 5, 2, 5)));
         painel.add(comboInventario, gbc);
-        carregarInventarios();
+        viewModel.carregarInventarios();
 
         // Reset gridwidth
         gbc.gridwidth = 1;
@@ -560,26 +560,16 @@ public class RelatorioFrame extends JFrame {
         comboOperadorLogico.setEnabled(false);
         checkExcluirSemValor.setEnabled(false);
 
-        // Carregar dados
-        carregarSetores();
-        carregarResponsaveis();
-        carregarSalas();
+        // Carregar dados via ViewModel
+        viewModel.carregarSetores();
+        viewModel.carregarResponsaveis();
+        viewModel.carregarSalas();
 
         return painel;
     }
 
     // Lista para armazenar os inventários carregados
     private List<Inventario> inventariosCarregados = new ArrayList<>();
-
-    /**
-     * @deprecated Substituído por viewModel.carregarInventarios() +
-     *             preencherComboInventarios()
-     *             === MVVM: Delegar para ViewModel ===
-     */
-    @Deprecated
-    private void carregarInventarios() {
-        viewModel.carregarInventarios();
-    }
 
     /**
      * Obtém o ID do inventário selecionado no combo
@@ -618,35 +608,6 @@ public class RelatorioFrame extends JFrame {
         }
 
         return -1;
-    }
-
-    /**
-     * @deprecated Substituído por viewModel.carregarSetores() +
-     *             preencherComboSetores()
-     *             === MVVM: Delegar para ViewModel ===
-     */
-    @Deprecated
-    private void carregarSetores() {
-        viewModel.carregarSetores();
-    }
-
-    /**
-     * @deprecated Substituído por viewModel.carregarResponsaveis() +
-     *             preencherComboResponsaveis()
-     *             === MVVM: Delegar para ViewModel ===
-     */
-    @Deprecated
-    private void carregarResponsaveis() {
-        viewModel.carregarResponsaveis();
-    }
-
-    /**
-     * @deprecated Substituído por viewModel.carregarSalas() + preencherComboSalas()
-     *             === MVVM: Delegar para ViewModel ===
-     */
-    @Deprecated
-    private void carregarSalas() {
-        viewModel.carregarSalas();
     }
 
     /**
@@ -994,7 +955,7 @@ public class RelatorioFrame extends JFrame {
             if (setorSelecionado != null && !"Todos".equals(setorSelecionado)) {
                 atualizarResponsaveisPorSetor(setorSelecionado);
             } else {
-                carregarResponsaveis();
+                viewModel.carregarResponsaveis();
             }
         });
 
@@ -2617,368 +2578,70 @@ public class RelatorioFrame extends JFrame {
     }
 
     /**
-     * Exporta usando Apache POI - VERSÃO PROFISSIONAL COM DESIGN ATRATIVO
-     * Design moderno e profissional para relatórios Excel
+     * Exporta usando Apache POI via {@link com.inventario.sihcp.util.RelatorioTableExporter}.
      */
     private boolean exportarComApachePOI(List<Map<String, Object>> dados, String[] colunas, String[] chaves,
             String titulo, String caminhoArquivo) throws Exception {
 
-        org.apache.poi.xssf.usermodel.XSSFWorkbook workbook = null;
-        java.io.FileOutputStream fileOut = null;
+        com.inventario.sihcp.util.RelatorioTableExporter.exportarComApachePOI(
+                dados, colunas, chaves, titulo, caminhoArquivo, labelStatus::setText);
 
-        try {
-            System.out.println("=== EXPORTANDO XLSX PROFISSIONAL ===");
-            labelStatus.setText("Criando Excel profissional...");
-
-            // Criar workbook
-            try {
-                workbook = new org.apache.poi.xssf.usermodel.XSSFWorkbook();
-            } catch (ExceptionInInitializerError initError) {
-                System.err.println("❌ ExceptionInInitializerError!");
-                throw initError;
-            }
-
-            org.apache.poi.ss.usermodel.Sheet sheet = workbook.createSheet("Relatório de Patrimônio");
-
-            // ===== ESTILOS PROFISSIONAIS =====
-
-            // Título
-            org.apache.poi.ss.usermodel.CellStyle tituloStyle = workbook.createCellStyle();
-            org.apache.poi.ss.usermodel.Font tituloFont = workbook.createFont();
-            tituloFont.setBold(true);
-            tituloFont.setFontHeightInPoints((short) 16);
-            tituloFont.setColor(org.apache.poi.ss.usermodel.IndexedColors.WHITE.getIndex());
-            tituloStyle.setFont(tituloFont);
-            tituloStyle.setFillForegroundColor(org.apache.poi.ss.usermodel.IndexedColors.DARK_BLUE.getIndex());
-            tituloStyle.setFillPattern(org.apache.poi.ss.usermodel.FillPatternType.SOLID_FOREGROUND);
-            tituloStyle.setAlignment(org.apache.poi.ss.usermodel.HorizontalAlignment.CENTER);
-            tituloStyle.setVerticalAlignment(org.apache.poi.ss.usermodel.VerticalAlignment.CENTER);
-
-            // Cabeçalho
-            org.apache.poi.ss.usermodel.CellStyle headerStyle = workbook.createCellStyle();
-            org.apache.poi.ss.usermodel.Font headerFont = workbook.createFont();
-            headerFont.setBold(true);
-            headerFont.setFontHeightInPoints((short) 11);
-            headerFont.setColor(org.apache.poi.ss.usermodel.IndexedColors.WHITE.getIndex());
-            headerStyle.setFont(headerFont);
-            headerStyle.setFillForegroundColor(org.apache.poi.ss.usermodel.IndexedColors.DARK_TEAL.getIndex());
-            headerStyle.setFillPattern(org.apache.poi.ss.usermodel.FillPatternType.SOLID_FOREGROUND);
-            headerStyle.setAlignment(org.apache.poi.ss.usermodel.HorizontalAlignment.CENTER);
-            headerStyle.setVerticalAlignment(org.apache.poi.ss.usermodel.VerticalAlignment.CENTER);
-            headerStyle.setBorderBottom(org.apache.poi.ss.usermodel.BorderStyle.MEDIUM);
-            headerStyle.setBorderTop(org.apache.poi.ss.usermodel.BorderStyle.MEDIUM);
-            headerStyle.setBorderLeft(org.apache.poi.ss.usermodel.BorderStyle.THIN);
-            headerStyle.setBorderRight(org.apache.poi.ss.usermodel.BorderStyle.THIN);
-            headerStyle.setWrapText(true);
-
-            // Dados (linhas pares)
-            org.apache.poi.ss.usermodel.CellStyle dadosStyle = workbook.createCellStyle();
-            dadosStyle.setBorderBottom(org.apache.poi.ss.usermodel.BorderStyle.THIN);
-            dadosStyle.setBorderTop(org.apache.poi.ss.usermodel.BorderStyle.THIN);
-            dadosStyle.setBorderLeft(org.apache.poi.ss.usermodel.BorderStyle.THIN);
-            dadosStyle.setBorderRight(org.apache.poi.ss.usermodel.BorderStyle.THIN);
-            dadosStyle.setVerticalAlignment(org.apache.poi.ss.usermodel.VerticalAlignment.CENTER);
-
-            // Dados alternados (linhas ímpares)
-            org.apache.poi.ss.usermodel.CellStyle dadosAlternadoStyle = workbook.createCellStyle();
-            dadosAlternadoStyle.cloneStyleFrom(dadosStyle);
-            dadosAlternadoStyle
-                    .setFillForegroundColor(org.apache.poi.ss.usermodel.IndexedColors.GREY_25_PERCENT.getIndex());
-            dadosAlternadoStyle.setFillPattern(org.apache.poi.ss.usermodel.FillPatternType.SOLID_FOREGROUND);
-
-            // Totalizador
-            org.apache.poi.ss.usermodel.CellStyle totalStyle = workbook.createCellStyle();
-            org.apache.poi.ss.usermodel.Font totalFont = workbook.createFont();
-            totalFont.setBold(true);
-            totalFont.setFontHeightInPoints((short) 11);
-            totalStyle.setFont(totalFont);
-            totalStyle.setFillForegroundColor(org.apache.poi.ss.usermodel.IndexedColors.LIGHT_YELLOW.getIndex());
-            totalStyle.setFillPattern(org.apache.poi.ss.usermodel.FillPatternType.SOLID_FOREGROUND);
-            totalStyle.setBorderTop(org.apache.poi.ss.usermodel.BorderStyle.DOUBLE);
-            totalStyle.setBorderBottom(org.apache.poi.ss.usermodel.BorderStyle.DOUBLE);
-
-            // ===== TÍTULO =====
-            org.apache.poi.ss.usermodel.Row tituloRow = sheet.createRow(0);
-            tituloRow.setHeightInPoints(30);
-            org.apache.poi.ss.usermodel.Cell tituloCell = tituloRow.createCell(0);
-            tituloCell.setCellValue(titulo);
-            tituloCell.setCellStyle(tituloStyle);
-            sheet.addMergedRegion(new org.apache.poi.ss.util.CellRangeAddress(0, 0, 0, colunas.length - 1));
-
-            // Linha vazia
-            sheet.createRow(1);
-
-            // Info
-            org.apache.poi.ss.usermodel.Row infoRow = sheet.createRow(2);
-            org.apache.poi.ss.usermodel.Cell infoCell = infoRow.createCell(0);
-            infoCell.setCellValue("Data: " + DateFormatUtils.formatDateTimeFull(new Date()) +
-                    " | Registros: " + dados.size());
-            sheet.createRow(3);
-
-            // ===== CABEÇALHOS =====
-            org.apache.poi.ss.usermodel.Row headerRow = sheet.createRow(4);
-            headerRow.setHeightInPoints(25);
-
-            for (int i = 0; i < colunas.length; i++) {
-                org.apache.poi.ss.usermodel.Cell cell = headerRow.createCell(i);
-                cell.setCellValue(colunas[i]);
-                cell.setCellStyle(headerStyle);
-            }
-
-            // ===== DADOS =====
-            labelStatus.setText("Adicionando dados...");
-
-            int linhaAtual = 5;
-            for (Map<String, Object> dado : dados) {
-                org.apache.poi.ss.usermodel.Row row = sheet.createRow(linhaAtual);
-                row.setHeightInPoints(18);
-
-                boolean linhaImpar = (linhaAtual % 2 != 0);
-
-                for (int i = 0; i < chaves.length; i++) {
-                    org.apache.poi.ss.usermodel.Cell cell = row.createCell(i);
-                    Object valor = dado.get(chaves[i]);
-
-                    if (valor != null) {
-                        String valorStr = valor.toString();
-                        valorStr = valorStr.replaceAll("[\\x00-\\x1F\\x7F]", "");
-                        if (valorStr.length() > 32000)
-                            valorStr = valorStr.substring(0, 32000);
-                        cell.setCellValue(valorStr);
-                    }
-
-                    cell.setCellStyle(linhaImpar ? dadosAlternadoStyle : dadosStyle);
-                }
-
-                linhaAtual++;
-                if (linhaAtual % 500 == 0) {
-                    labelStatus.setText("Linha " + (linhaAtual - 5) + "...");
-                }
-            }
-
-            // ===== TOTAL =====
-            linhaAtual++;
-            org.apache.poi.ss.usermodel.Row totalRow = sheet.createRow(linhaAtual);
-            totalRow.setHeightInPoints(22);
-
-            org.apache.poi.ss.usermodel.Cell totalLabelCell = totalRow.createCell(0);
-            totalLabelCell.setCellValue("TOTAL DE REGISTROS:");
-            totalLabelCell.setCellStyle(totalStyle);
-
-            org.apache.poi.ss.usermodel.Cell totalValueCell = totalRow.createCell(1);
-            totalValueCell.setCellValue(dados.size());
-            totalValueCell.setCellStyle(totalStyle);
-
-            // ===== AJUSTAR LARGURAS =====
-            sheet.setColumnWidth(0, 4000);
-            sheet.setColumnWidth(1, 8000);
-            sheet.setColumnWidth(2, 6000);
-            sheet.setColumnWidth(3, 3500);
-            sheet.setColumnWidth(4, 5000);
-            sheet.setColumnWidth(5, 5000);
-            sheet.setColumnWidth(6, 3500);
-            sheet.setColumnWidth(7, 4000);
-
-            // Congelar painéis
-            sheet.createFreezePane(0, 5);
-
-            // ===== SALVAR =====
-            labelStatus.setText("Salvando...");
-            fileOut = new java.io.FileOutputStream(caminhoArquivo);
-            workbook.write(fileOut);
-            fileOut.flush();
-
-            System.out.println("✅ XLSX PROFISSIONAL: " + dados.size() + " linhas");
-
-            labelStatus.setText("Concluído!");
-            JOptionPane.showMessageDialog(this,
-                    """
-                    \u2705 Relat\u00f3rio Excel Profissional criado!
-                    
-                    \ud83d\udcc1 Local: """ + caminhoArquivo + "\n" +
-                            "📊 Registros: " + dados.size() + "\n" +
-                            "🎨 Design profissional com cores e formatação",
-                    "Sucesso", JOptionPane.INFORMATION_MESSAGE);
-
-            return true;
-
-        } finally {
-            if (fileOut != null) {
-                try {
-                    fileOut.close();
-                } catch (java.io.IOException e) {
-                    // Ignorar erro ao fechar stream
-                }
-            }
-            if (workbook != null) {
-                try {
-                    workbook.close();
-                } catch (IOException e) {
-                }
-            }
-        }
+        labelStatus.setText("Concluído!");
+        JOptionPane.showMessageDialog(this,
+                """
+                \u2705 Relat\u00f3rio Excel Profissional criado!
+                
+                \ud83d\udcc1 Local: """ + caminhoArquivo + "\n" +
+                        "📊 Registros: " + dados.size() + "\n" +
+                        "🎨 Design profissional com cores e formatação",
+                "Sucesso", JOptionPane.INFORMATION_MESSAGE);
+        return true;
     }
 
     /**
-     * Fallback para CSV quando Apache POI falha
-     * Aceita qualquer tipo de erro (Throwable) incluindo
-     * ExceptionInInitializerError
-     *
-     * NOTA: o parâmetro {@code titulo} é mantido para compatibilidade de assinatura.
+     * Fallback para CSV quando Apache POI falha, delegando escrita para
+     * {@link com.inventario.sihcp.util.RelatorioTableExporter}.
      */
     private boolean exportarComCSVFallback(List<Map<String, Object>> dados, String[] colunas, String[] chaves,
             String titulo, String caminhoOriginal, Throwable erroOriginal) {
         try {
-            // Alterar extensão para .csv
-            String caminhoCSV = caminhoOriginal.replaceAll("\\.[^.]*$", "") + ".csv";
-
             labelStatus.setText("Usando formato CSV alternativo...");
-            System.out.println("🔄 Fallback para CSV: " + caminhoCSV);
+            String caminhoCSV = com.inventario.sihcp.util.RelatorioTableExporter.exportarParaCSV(
+                    dados, colunas, chaves, caminhoOriginal);
 
-            // Exportar CSV usando try-with-resources
-            try (java.io.FileWriter writer = new java.io.FileWriter(caminhoCSV);
-                 java.io.BufferedWriter bw = new java.io.BufferedWriter(writer)) {
-
-                // Escrever cabeçalhos
-                for (int i = 0; i < colunas.length; i++) {
-                    bw.write("\"" + colunas[i] + "\"");
-                    if (i < colunas.length - 1)
-                        bw.write(",");
-                }
-                bw.newLine();
-
-                // Escrever dados
-                for (Map<String, Object> linha : dados) {
-                    for (int i = 0; i < chaves.length; i++) {
-                        Object valor = linha.get(chaves[i]);
-                        String valorStr = (valor != null) ? valor.toString().replace("\"", "\"\"") : "";
-                        bw.write("\"" + valorStr + "\"");
-                        if (i < chaves.length - 1)
-                            bw.write(",");
-                    }
-                    bw.newLine();
-                }
-            }
-
-            // Diagnóstico do erro
             String tipoErro = erroOriginal.getClass().getSimpleName();
             String causaRaiz = "";
-
-            if (erroOriginal instanceof ExceptionInInitializerError initError) {
+            if (erroOriginal instanceof ExceptionInInitializerError initError && initError.getCause() != null) {
                 Throwable causa = initError.getCause();
-                if (causa != null) {
-                    causaRaiz = "\nCausa raiz: " + causa.getClass().getSimpleName() + " - " + causa.getMessage();
-                }
+                causaRaiz = "\nCausa raiz: " + causa.getClass().getSimpleName() + " - " + causa.getMessage();
             }
 
             labelStatus.setText("Arquivo CSV criado com sucesso!");
-
             String mensagemFinal = causaRaiz;
-            SwingUtilities.invokeLater(() -> {
-                JOptionPane.showMessageDialog(this,
-                        """
-                        \u26a0\ufe0f Apache POI n\u00e3o dispon\u00edvel!
-                        
-                        Erro detectado: """ + tipoErro + mensagemFinal + "\n\n" +
-                                "✅ SOLUÇÃO AUTOMÁTICA APLICADA:\n" +
-                                "• Arquivo exportado em formato CSV\n" +
-                                "• 100% compatível com Excel\n" +
-                                "• Salvo em: " + caminhoCSV + "\n\n" +
-                                "💡 COMO USAR:\n" +
-                                "1. Abra o arquivo no Excel\n" +
-                                "2. Excel reconhecerá automaticamente o formato\n" +
-                                "3. Todos os dados estarão disponíveis\n\n" +
-                                "📌 NOTA: Este é um problema de dependências do Apache POI,\n" +
-                                "não um erro do sistema. O CSV funciona perfeitamente!",
-                        "Exportação CSV - Alternativa Funcional",
-                        JOptionPane.INFORMATION_MESSAGE);
-            });
+            SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(this,
+                    """
+                    \u26a0\ufe0f Apache POI n\u00e3o dispon\u00edvel!
+                    
+                    Erro detectado: """ + tipoErro + mensagemFinal + "\n\n" +
+                            "✅ SOLUÇÃO AUTOMÁTICA APLICADA:\n" +
+                            "• Arquivo exportado em formato CSV\n" +
+                            "• 100% compatível com Excel\n" +
+                            "• Salvo em: " + caminhoCSV + "\n\n" +
+                            "💡 COMO USAR:\n" +
+                            "1. Abra o arquivo no Excel\n" +
+                            "2. Excel reconhecerá automaticamente o formato\n" +
+                            "3. Todos os dados estarão disponíveis\n\n" +
+                            "📌 NOTA: Este é um problema de dependências do Apache POI,\n" +
+                            "não um erro do sistema. O CSV funciona perfeitamente!",
+                    "Exportação CSV - Alternativa Funcional",
+                    JOptionPane.INFORMATION_MESSAGE));
             return true;
 
         } catch (IOException e) {
             logger.error("❌ Fallback CSV também falhou: {}", e.getMessage(), e);
-
             labelStatus.setText("Erro no fallback CSV");
             JOptionPane.showMessageDialog(this,
                     "Erro ao exportar CSV alternativo:\n\n" + e.getMessage(),
-                    "Erro", JOptionPane.ERROR_MESSAGE);
-            return false;
-        }
-    }
-
-    /**
-     * Exporta diretamente como CSV quando Apache POI não está disponível
-     * Método reservado para uso futuro em verificação prévia de disponibilidade do
-     * Apache POI
-     */
-    @SuppressWarnings("unused")
-    private boolean exportarComCSVDireto(List<Map<String, Object>> dados, String[] colunas, String[] chaves,
-            String titulo, String caminhoOriginal) {
-        try {
-            // Alterar extensão para .csv
-            String caminhoCSV = caminhoOriginal.replaceAll("\\.[^.]*$", "") + ".csv";
-
-            labelStatus.setText("Exportando como CSV...");
-            System.out.println("📊 Exportação CSV direta: " + caminhoCSV);
-
-            // Exportar CSV usando try-with-resources
-            int contador = 0;
-            try (java.io.FileWriter writer = new java.io.FileWriter(caminhoCSV);
-                 java.io.BufferedWriter bw = new java.io.BufferedWriter(writer)) {
-
-                // Escrever cabeçalhos
-                for (int i = 0; i < colunas.length; i++) {
-                    bw.write("\"" + colunas[i] + "\"");
-                    if (i < colunas.length - 1)
-                        bw.write(",");
-                }
-                bw.newLine();
-
-                // Escrever dados
-                for (Map<String, Object> linha : dados) {
-                    for (int i = 0; i < chaves.length; i++) {
-                        Object valor = linha.get(chaves[i]);
-                        String valorStr = (valor != null) ? valor.toString().replace("\"", "\"\"") : "";
-                        bw.write("\"" + valorStr + "\"");
-                        if (i < chaves.length - 1)
-                            bw.write(",");
-                    }
-                    bw.newLine();
-                    contador++;
-
-                    if (contador % 100 == 0) {
-                        labelStatus.setText("Processando linha " + contador + "...");
-                    }
-                }
-            }
-
-            final int totalLinhas = contador; // Tornar final para uso no lambda
-            labelStatus.setText("Exportação CSV concluída!");
-
-            SwingUtilities.invokeLater(() -> {
-                JOptionPane.showMessageDialog(this,
-                        """
-                        \u2139\ufe0f Apache POI n\u00e3o dispon\u00edvel
-                        
-                        \u2705 SOLU\u00c7\u00c3O AUTOM\u00c1TICA:
-                        \u2022 Arquivo exportado em formato CSV
-                        \u2022 Totalmente compat\u00edvel com Excel
-                        \u2022 Salvo em: """ + caminhoCSV + "\n" +
-                                "• Linhas: " + totalLinhas + "\n\n" +
-                                "💡 Para usar Excel nativo:\n" +
-                                "1. Reinicie a aplicação\n" +
-                                "2. Verifique as dependências Maven",
-                        "Exportação CSV",
-                        JOptionPane.INFORMATION_MESSAGE);
-            });
-            return true;
-
-        } catch (IOException e) {
-            logger.error("❌ Exportação CSV direta falhou: {}", e.getMessage(), e);
-
-            labelStatus.setText("Erro na exportação CSV");
-            JOptionPane.showMessageDialog(this,
-                    "Erro ao exportar CSV:\n\n" + e.getMessage(),
                     "Erro", JOptionPane.ERROR_MESSAGE);
             return false;
         }
