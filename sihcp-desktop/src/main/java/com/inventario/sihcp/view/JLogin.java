@@ -34,8 +34,6 @@ import javax.swing.JPasswordField;
 import javax.swing.JTextField;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
-import javax.swing.UIManager;
-import javax.swing.UnsupportedLookAndFeelException;
 import javax.swing.border.EmptyBorder;
 
 import com.inventario.sihcp.model.Usuario;
@@ -46,13 +44,13 @@ import com.inventario.sihcp.model.Usuario;
 public class JLogin extends JFrame {
     private static final Logger logger = LoggerFactory.getLogger(JLogin.class);
 
-    // Cores modernas   
+    // Cores modernas
     private static final Color PRIMARY_COLOR = new Color(52, 152, 219);
     private static final Color SECONDARY_COLOR = new Color(46, 204, 113);
     private static final Color DANGER_COLOR = new Color(231, 76, 60);
     private static final Color CARD_COLOR = Color.WHITE;
     private static final Color TEXT_COLOR = new Color(44, 62, 80);
-    //private static final Color PLACEHOLDER_COLOR = new Color(149, 165, 166);
+    // private static final Color PLACEHOLDER_COLOR = new Color(149, 165, 166);
 
     // Componentes
     private JTextField txtUsuario;
@@ -79,10 +77,10 @@ public class JLogin extends JFrame {
         initComponents();
         setupEventHandlers();
         setLocationRelativeTo(null);
-        
+
         // Atualizar indicador de modo offline
         atualizarIndicadorModoOffline();
-        
+
         // Focar no campo de usuário após a janela ser exibida
         SwingUtilities.invokeLater(() -> {
             if (txtUsuario != null) {
@@ -96,7 +94,7 @@ public class JLogin extends JFrame {
         setTitle("SIHCP - Sistema de Histórico e Coleta Patrimonial - Login");
         setSize(450, 600);
         setResizable(false);
-        
+
         // Definir ícone personalizado
         setIconImages(com.inventario.sihcp.util.IconManager.getAppIconImages());
 
@@ -144,11 +142,11 @@ public class JLogin extends JFrame {
         lblModoOffline.setFont(new Font("Arial", Font.BOLD, 14));
         lblModoOffline.setHorizontalAlignment(SwingConstants.LEFT);
         lblModoOffline.setBorder(new EmptyBorder(0, 10, 0, 0));
-        
+
         // Painel central com título
         JPanel centerPanel = new JPanel(new FlowLayout(FlowLayout.CENTER));
         centerPanel.setOpaque(false);
-        
+
         JLabel titleLabel = new JLabel("SIHCP");
         titleLabel.setFont(new Font("Arial", Font.BOLD, 24));
         titleLabel.setForeground(Color.WHITE);
@@ -163,10 +161,10 @@ public class JLogin extends JFrame {
         titleContainer.add(subtitleLabel, BorderLayout.SOUTH);
 
         centerPanel.add(titleContainer);
-        
+
         headerPanel.add(lblModoOffline, BorderLayout.WEST);
         headerPanel.add(centerPanel, BorderLayout.CENTER);
-        
+
         return headerPanel;
     }
 
@@ -242,7 +240,7 @@ public class JLogin extends JFrame {
         chkModoOffline.setAlignmentX(Component.CENTER_ALIGNMENT);
         chkModoOffline.setBorder(new EmptyBorder(15, 0, 0, 0));
         chkModoOffline.setToolTipText("Marque para fazer login usando apenas dados locais (modo offline)");
-        
+
         // Listener para ativar/desativar modo offline quando checkbox é marcado
         chkModoOffline.addItemListener(e -> {
             boolean selecionado = e.getStateChange() == ItemEvent.SELECTED;
@@ -302,16 +300,16 @@ public class JLogin extends JFrame {
         btnConfig.setFocusPainted(false);
         btnConfig.setCursor(new Cursor(Cursor.HAND_CURSOR));
         btnConfig.setToolTipText("Configurar conexão com banco de dados");
-        
+
         btnConfig.addActionListener(e -> abrirConfiguracaoBanco());
-        
+
         // Adicionar hover effect
         btnConfig.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseEntered(MouseEvent e) {
                 btnConfig.setBackground(new Color(44, 62, 80));
             }
-            
+
             @Override
             public void mouseExited(MouseEvent e) {
                 btnConfig.setBackground(new Color(52, 73, 94));
@@ -320,17 +318,17 @@ public class JLogin extends JFrame {
 
         footerPanel.add(footerLabel, BorderLayout.CENTER);
         footerPanel.add(btnConfig, BorderLayout.EAST);
-        
+
         return footerPanel;
     }
-    
+
     /**
      * Abre o dialog de configuração do banco de dados
      */
     private void abrirConfiguracaoBanco() {
         com.inventario.sihcp.util.ConfiguracaoBancoUtil.abrirDialogConfiguracao(this);
     }
-    
+
     /**
      * Atualiza o indicador visual de modo offline
      */
@@ -347,7 +345,7 @@ public class JLogin extends JFrame {
             lblModoOffline.setVisible(true);
         }
     }
-    
+
     /**
      * Ativa o modo offline forçado
      */
@@ -356,10 +354,11 @@ public class JLogin extends JFrame {
             logger.info("DEBUG: Ativando modo OFFLINE_ONLY via checkbox");
             unifiedAuthService.setAuthMode(com.inventario.sihcp.service.UnifiedAuthService.AuthMode.OFFLINE_ONLY);
             atualizarIndicadorModoOffline();
-            logger.info("DEBUG: Modo offline ativado. isOperatingOffline = {}", unifiedAuthService.isOperatingOffline());
+            logger.info("DEBUG: Modo offline ativado. isOperatingOffline = {}",
+                    unifiedAuthService.isOperatingOffline());
         }
     }
-    
+
     /**
      * Desativa o modo offline forçado (volta para modo automático)
      */
@@ -471,7 +470,7 @@ public class JLogin extends JFrame {
         try {
             // Verificar se usuário forçou modo offline
             boolean forcarOffline = chkModoOffline.isSelected();
-            
+
             // Garantir que o modo está configurado corretamente antes de autenticar
             if (forcarOffline) {
                 logger.info("DEBUG: Forçando modo OFFLINE_ONLY");
@@ -480,22 +479,25 @@ public class JLogin extends JFrame {
                 logger.info("DEBUG: Usando modo AUTO");
                 unifiedAuthService.setAuthMode(com.inventario.sihcp.service.UnifiedAuthService.AuthMode.AUTO);
             }
-            
+
             // Verificar o modo atual antes de autenticar
-            logger.info("DEBUG: Modo atual antes de autenticar: {}", 
-                (unifiedAuthService.isOperatingOffline() ? "OFFLINE" : "ONLINE"));
-            
+            logger.info("DEBUG: Modo atual antes de autenticar: {}",
+                    (unifiedAuthService.isOperatingOffline() ? "OFFLINE" : "ONLINE"));
+
             // Autenticar usando o serviço unificado (online + offline)
-            com.inventario.sihcp.service.UnifiedAuthService.AuthResult resultado = unifiedAuthService.autenticar(usuario, senha);
+            com.inventario.sihcp.service.UnifiedAuthService.AuthResult resultado = unifiedAuthService
+                    .autenticar(usuario, senha);
 
             if (resultado.success && resultado.usuario != null) {
                 usuarioLogado = resultado.usuario;
-                
+
                 // Mostrar mensagem indicando se foi offline ou online
                 String modoAuth = resultado.wasOffline ? " (Modo Offline)" : " (Modo Online)";
                 logger.info("DEBUG: Login bem-sucedido{}", modoAuth);
-                
-                showMessage("Login realizado com sucesso!" + modoAuth + "\nBem-vindo, " + usuarioLogado.getNomeCompleto() + "!",
+
+                showMessage(
+                        "Login realizado com sucesso!" + modoAuth + "\nBem-vindo, " + usuarioLogado.getNomeCompleto()
+                                + "!",
                         "Sucesso", JOptionPane.INFORMATION_MESSAGE);
 
                 // Fechar a janela de login
@@ -504,7 +506,9 @@ public class JLogin extends JFrame {
                 // Abrir o sistema principal
                 abrirSistemaPrincipal();
             } else {
-                showMessage(resultado.message != null ? resultado.message : "Usuário ou senha incorretos.\nVerifique suas credenciais e tente novamente.",
+                showMessage(
+                        resultado.message != null ? resultado.message
+                                : "Usuário ou senha incorretos.\nVerifique suas credenciais e tente novamente.",
                         "Erro de autenticação", JOptionPane.ERROR_MESSAGE);
                 txtSenha.setText("");
                 txtUsuario.requestFocus();

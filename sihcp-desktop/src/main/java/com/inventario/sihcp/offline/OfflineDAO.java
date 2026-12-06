@@ -707,39 +707,10 @@ public class OfflineDAO {
     }
     
     /**
-     * Converte mapa para JSON simples
-     * @param map Mapa de dados
-     * @return String JSON
+     * Converte mapa para JSON válido via {@link OfflineJsonCodec}.
      */
     private String mapToJson(Map<String, Object> map) {
-        if (map == null || map.isEmpty()) {
-            return "{}";
-        }
-        
-        StringBuilder json = new StringBuilder("{");
-        boolean first = true;
-        
-        for (Map.Entry<String, Object> entry : map.entrySet()) {
-            if (!first) {
-                json.append(",");
-            }
-            
-            json.append("\"").append(entry.getKey()).append("\":");
-            
-            Object value = entry.getValue();
-            if (value == null) {
-                json.append("null");
-            } else if (value instanceof String) {
-                json.append("\"").append(value.toString().replace("\"", "\\\"")).append("\"");
-            } else {
-                json.append(value.toString());
-            }
-            
-            first = false;
-        }
-        
-        json.append("}");
-        return json.toString();
+        return OfflineJsonCodec.toJson(map);
     }
     
 
@@ -966,25 +937,10 @@ public class OfflineDAO {
      * @return true se atualizado com sucesso
      */
     public boolean definirMetadado(String key, String value) {
-        String sql = """
-            INSERT INTO sync_metadata (key, value, updated_at) 
-            VALUES (?, ?, CURRENT_TIMESTAMP)
-            ON CONFLICT(key) DO UPDATE SET 
-                value = excluded.value,
-                updated_at = CURRENT_TIMESTAMP
-        """;
-        
-        try (Connection conn = sqliteConnection.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            
-            stmt.setString(1, key);
-            stmt.setString(2, value);
-            
-            int rowsAffected = stmt.executeUpdate();
-            return rowsAffected > 0;
-            
+        try {
+            atualizarMetadado(key, value);
+            return true;
         } catch (SQLException e) {
-            LOGGER.log(Level.WARNING, "Erro ao definir metadado: " + key, e);
             return false;
         }
     }

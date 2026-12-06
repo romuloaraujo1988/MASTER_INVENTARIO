@@ -1,7 +1,5 @@
 package com.inventario.sihcp.offline;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.inventario.sihcp.util.DatabaseConnection;
 import java.sql.*;
 import java.time.LocalDateTime;
@@ -21,11 +19,10 @@ import java.util.logging.Level;
 public class DataSynchronizer {
     
     private static final Logger LOGGER = Logger.getLogger(DataSynchronizer.class.getName());
-    private static final ObjectMapper JSON_MAPPER = new ObjectMapper();
-    private static final TypeReference<Map<String, Object>> MAP_TYPE_REF = new TypeReference<>() {};
     // Formatação de datas centralizada em DateFormatUtils
     
     private final OfflineDAO offlineDAO;
+    private final OfflineSyncLocalStore localStore;
     private final ConnectivityManager connectivityManager;
     private final ScheduledExecutorService scheduler;
     
@@ -45,6 +42,7 @@ public class DataSynchronizer {
     
     public DataSynchronizer() {
         this.offlineDAO = new OfflineDAO();
+        this.localStore = new OfflineSyncLocalStore();
         this.connectivityManager = ConnectivityManager.getInstance();
         this.scheduler = Executors.newScheduledThreadPool(2);
         
@@ -676,40 +674,7 @@ public class DataSynchronizer {
      * @throws SQLException
      */
     private void limparDadosLocais() throws SQLException {
-        LOGGER.info("Limpando dados locais para importação completa");
-        
-        try (Connection conn = SQLiteConnection.getInstance().getConnection()) {
-            // Desabilita foreign keys temporariamente
-            try (PreparedStatement stmt = conn.prepareStatement("PRAGMA foreign_keys = OFF")) {
-                stmt.execute();
-            }
-            
-            // Limpa tabelas na ordem correta (dependências)
-            String[] tabelas = {
-                "local_coleta",
-                "local_patrimonio", 
-                "local_inventario",
-                "local_participante_inventario",
-                "local_sala",
-                "local_setor",
-                "local_campus",
-                "local_usuario"
-            };
-            
-            for (String tabela : tabelas) {
-                try (PreparedStatement stmt = conn.prepareStatement("DELETE FROM " + tabela)) {
-                    int deleted = stmt.executeUpdate();
-                    LOGGER.info(String.format("Removidos %d registros de %s", deleted, tabela));
-                }
-            }
-            
-            // Reabilita foreign keys
-            try (PreparedStatement stmt = conn.prepareStatement("PRAGMA foreign_keys = ON")) {
-                stmt.execute();
-            }
-            
-            conn.commit();
-        }
+        localStore.limparDadosLocais();
     }
     
     /**
@@ -1146,465 +1111,55 @@ public class DataSynchronizer {
      * @throws SQLException
      */
     private void atualizarIdRemoto(String tabela, int localId, int remoteId) throws SQLException {
-        // ✅ CORRIGIDO: Marcar como sincronizado na sync_control E na tabela local
-        
-        try (Connection conn = SQLiteConnection.getInstance().getConnection()) {
-            // 1. Marcar na sync_control
-            String sql1 = "UPDATE sync_control SET synced = TRUE WHERE table_name = ? AND record_id = ?";
-            try (PreparedStatement stmt = conn.prepareStatement(sql1)) {
-                stmt.setString(1, tabela);
-                stmt.setInt(2, localId);
-                
-                int rowsUpdated = stmt.executeUpdate();
-                if (rowsUpdated > 0) {
-                    LOGGER.info(String.format("✅ Sincronização marcada na sync_control: %s local=%d -> remoto=%d", 
-                        tabela, localId, remoteId));
-                }
-            }
-            
-            // 2. Atualizar sync_status na tabela local (se for coleta)
-            if ("local_coleta".equals(tabela)) {
-                String sql2 = "UPDATE local_coleta SET sync_status = 'SYNCED' WHERE id = ?";
-                try (PreparedStatement stmt = conn.prepareStatement(sql2)) {
-                    stmt.setInt(1, localId);
-                    
-                    int rowsUpdated = stmt.executeUpdate();
-                    if (rowsUpdated > 0) {
-                        LOGGER.info(String.format("✅ sync_status atualizado: local_coleta id=%d", localId));
-                    }
-                }
-            }
-        }
+        localStore.atualizarIdRemoto(tabela, localId, remoteId);
     }
-    
-    /**
-     * Verifica se patrimônio existe localmente
-     * @param patrimonio Dados do patrimônio
-     * @return true se existe
-     * @throws SQLException
-     */
+
     private boolean existePatrimonioLocal(Map<String, Object> patrimonio) throws SQLException {
-        String sql = "SELECT COUNT(*) FROM local_patrimonio WHERE remote_id = ?";
-        
-        try (Connection conn = SQLiteConnection.getInstance().getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            
-            stmt.setObject(1, patrimonio.get("id"));
-            
-            try (ResultSet rs = stmt.executeQuery()) {
-                if (rs.next()) {
-                    return rs.getInt(1) > 0;
-                }
-            }
-        }
-        
-        return false;
+        return localStore.existePatrimonioLocal(patrimonio);
     }
-    
-    /**
-     * Atualiza patrimônio local
-     * @param patrimonio Dados do patrimônio
-     * @throws SQLException
-     */
+
     private void atualizarPatrimonioLocal(Map<String, Object> patrimonio) throws SQLException {
-        String sql = """
-            UPDATE local_patrimonio SET 
-            numero = ?, descricao = ?, descricao_resumida = ?, marca = ?, modelo = ?, 
-            numero_serie = ?, situacao = ?, valor = ?, data_aquisicao = ?, 
-            id_setor = ?, id_sala = ?, observacoes = ?, data_ultima_alteracao = ?
-            WHERE remote_id = ?
-        """;
-        
-        try (Connection conn = SQLiteConnection.getInstance().getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            
-            stmt.setString(1, (String) patrimonio.get("numero"));
-            stmt.setString(2, (String) patrimonio.get("descricao"));
-            stmt.setString(3, (String) patrimonio.get("descricao_resumida"));
-            stmt.setString(4, (String) patrimonio.get("marca"));
-            stmt.setString(5, (String) patrimonio.get("modelo"));
-            stmt.setString(6, (String) patrimonio.get("numero_serie"));
-            stmt.setString(7, (String) patrimonio.get("situacao"));
-            stmt.setObject(8, patrimonio.get("valor"));
-            stmt.setObject(9, patrimonio.get("data_aquisicao"));
-            stmt.setObject(10, patrimonio.get("id_setor"));
-            stmt.setObject(11, patrimonio.get("id_sala"));
-            stmt.setString(12, (String) patrimonio.get("observacoes"));
-            stmt.setTimestamp(13, (Timestamp) patrimonio.get("data_ultima_alteracao"));
-            stmt.setObject(14, patrimonio.get("id"));
-            
-            stmt.executeUpdate();
-        }
+        localStore.atualizarPatrimonioLocal(patrimonio);
     }
-    
-    /**
-     * Insere patrimônio local
-     * @param patrimonio Dados do patrimônio
-     * @throws SQLException
-     */
+
     private void inserirPatrimonioLocal(Map<String, Object> patrimonio) throws SQLException {
-        String sql = """
-            INSERT INTO local_patrimonio 
-            (remote_id, numero, descricao, descricao_resumida, marca, modelo, numero_serie, 
-             situacao, valor, data_aquisicao, id_setor, id_sala, observacoes, data_ultima_alteracao)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """;
-        
-        try (Connection conn = SQLiteConnection.getInstance().getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            
-            stmt.setObject(1, patrimonio.get("id"));
-            // Ajustar índices para setPatrimonioParameters (começando do índice 2)
-            stmt.setString(2, (String) patrimonio.get("numero"));
-            stmt.setString(3, (String) patrimonio.get("descricao"));
-            stmt.setString(4, (String) patrimonio.get("descricao_resumida"));
-            stmt.setString(5, (String) patrimonio.get("marca"));
-            stmt.setString(6, (String) patrimonio.get("modelo"));
-            stmt.setString(7, (String) patrimonio.get("numero_serie"));
-            stmt.setString(8, (String) patrimonio.get("situacao"));
-            stmt.setObject(9, patrimonio.get("valor"));
-            stmt.setObject(10, patrimonio.get("data_aquisicao"));
-            stmt.setObject(11, patrimonio.get("id_setor"));
-            stmt.setObject(12, patrimonio.get("id_sala"));
-            stmt.setString(13, (String) patrimonio.get("observacoes"));
-            stmt.setTimestamp(14, (Timestamp) patrimonio.get("data_ultima_alteracao"));
-            
-            stmt.executeUpdate();
-        }
+        localStore.inserirPatrimonioLocal(patrimonio);
     }
-    
-    /**
-     * Verifica se inventário existe localmente
-     * @param inventario Dados do inventário
-     * @return true se existe
-     * @throws SQLException
-     */
+
     private boolean existeInventarioLocal(Map<String, Object> inventario) throws SQLException {
-        String sql = "SELECT COUNT(*) FROM local_inventario WHERE remote_id = ?";
-        
-        try (Connection conn = SQLiteConnection.getInstance().getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            
-            stmt.setObject(1, inventario.get("id"));
-            
-            try (ResultSet rs = stmt.executeQuery()) {
-                if (rs.next()) {
-                    return rs.getInt(1) > 0;
-                }
-            }
-        }
-        
-        return false;
+        return localStore.existeInventarioLocal(inventario);
     }
-    
-    /**
-     * Atualiza inventário local
-     * @param inventario Dados do inventário
-     * @throws SQLException
-     */
+
     private void atualizarInventarioLocal(Map<String, Object> inventario) throws SQLException {
-        String sql = """
-            UPDATE local_inventario SET 
-            nome = ?, descricao = ?, data_inicio = ?, data_fim = ?, 
-            status = ?, id_responsavel = ?, observacoes = ?, data_ultima_alteracao = ?
-            WHERE remote_id = ?
-        """;
-        
-        try (Connection conn = SQLiteConnection.getInstance().getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            
-            stmt.setString(1, (String) inventario.get("nome"));
-            stmt.setString(2, (String) inventario.get("descricao"));
-            
-            // Conversão segura para java.sql.Date
-            Object dataInicio = inventario.get("data_inicio");
-            if (dataInicio instanceof java.util.Date) {
-                stmt.setDate(3, new java.sql.Date(((java.util.Date) dataInicio).getTime()));
-            } else if (dataInicio instanceof java.sql.Date) {
-                stmt.setDate(3, (java.sql.Date) dataInicio);
-            } else {
-                stmt.setDate(3, null);
-            }
-            
-            Object dataFim = inventario.get("data_fim");
-            if (dataFim instanceof java.util.Date) {
-                stmt.setDate(4, new java.sql.Date(((java.util.Date) dataFim).getTime()));
-            } else if (dataFim instanceof java.sql.Date) {
-                stmt.setDate(4, (java.sql.Date) dataFim);
-            } else {
-                stmt.setDate(4, null);
-            }
-            
-            stmt.setString(5, (String) inventario.get("status"));
-            stmt.setObject(6, inventario.get("id_responsavel"));
-            stmt.setString(7, (String) inventario.get("observacoes"));
-            stmt.setTimestamp(8, (Timestamp) inventario.get("data_ultima_alteracao"));
-            stmt.setObject(9, inventario.get("id"));
-            
-            stmt.executeUpdate();
-        }
+        localStore.atualizarInventarioLocal(inventario);
     }
-    
-    /**
-     * Insere inventário local
-     * @param inventario Dados do inventário
-     * @throws SQLException
-     */
+
     private void inserirInventarioLocal(Map<String, Object> inventario) throws SQLException {
-        String sql = """
-            INSERT INTO local_inventario 
-            (remote_id, nome, descricao, data_inicio, data_fim, status, id_responsavel, observacoes, data_ultima_alteracao)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """;
-        
-        try (Connection conn = SQLiteConnection.getInstance().getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            
-            stmt.setObject(1, inventario.get("id"));
-            stmt.setString(2, (String) inventario.get("nome"));
-            stmt.setString(3, (String) inventario.get("descricao"));
-            
-            // Conversão segura para java.sql.Date
-            Object dataInicio = inventario.get("data_inicio");
-            if (dataInicio instanceof java.util.Date) {
-                stmt.setDate(4, new java.sql.Date(((java.util.Date) dataInicio).getTime()));
-            } else if (dataInicio instanceof java.sql.Date) {
-                stmt.setDate(4, (java.sql.Date) dataInicio);
-            } else {
-                stmt.setDate(4, null);
-            }
-            
-            Object dataFim = inventario.get("data_fim");
-            if (dataFim instanceof java.util.Date) {
-                stmt.setDate(5, new java.sql.Date(((java.util.Date) dataFim).getTime()));
-            } else if (dataFim instanceof java.sql.Date) {
-                stmt.setDate(5, (java.sql.Date) dataFim);
-            } else {
-                stmt.setDate(5, null);
-            }
-            
-            stmt.setString(6, (String) inventario.get("status"));
-            stmt.setObject(7, inventario.get("id_responsavel"));
-            stmt.setString(8, (String) inventario.get("observacoes"));
-            stmt.setTimestamp(9, (Timestamp) inventario.get("data_ultima_alteracao"));
-            
-            stmt.executeUpdate();
-        }
+        localStore.inserirInventarioLocal(inventario);
     }
-    
-    /**
-     * ✅ NOVO: Insere participante do inventário no banco local
-     * @param participante Dados do participante
-     * @throws SQLException
-     */
+
     private void inserirParticipanteLocal(Map<String, Object> participante) throws SQLException {
-        String sql = """
-            INSERT OR REPLACE INTO local_participante_inventario 
-            (id_participante, id_inventario, id_usuario, papel, ativo, data_inclusao)
-            VALUES (?, ?, ?, ?, ?, ?)
-        """;
-        
-        try (Connection conn = SQLiteConnection.getInstance().getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            
-            stmt.setInt(1, (Integer) participante.get("id_participante"));
-            stmt.setInt(2, (Integer) participante.get("id_inventario"));
-            stmt.setInt(3, (Integer) participante.get("id_usuario"));
-            stmt.setString(4, (String) participante.get("papel"));
-            stmt.setBoolean(5, (Boolean) participante.getOrDefault("ativo", true));
-            
-            // Conversão segura de timestamp
-            Object dataInclusao = participante.get("data_inclusao");
-            if (dataInclusao instanceof Timestamp) {
-                stmt.setTimestamp(6, (Timestamp) dataInclusao);
-            } else if (dataInclusao instanceof java.util.Date) {
-                stmt.setTimestamp(6, new Timestamp(((java.util.Date) dataInclusao).getTime()));
-            } else {
-                stmt.setTimestamp(6, new Timestamp(System.currentTimeMillis()));
-            }
-            
-            stmt.executeUpdate();
-            
-            LOGGER.fine(String.format("Participante inserido: ID=%d, Inventário=%d, Usuário=%d", 
-                participante.get("id_participante"), 
-                participante.get("id_inventario"),
-                participante.get("id_usuario")));
-        }
+        localStore.inserirParticipanteLocal(participante);
     }
-    
-    /**
-     * Insere campus no banco local
-     * @param campus Dados do campus
-     * @throws SQLException
-     */
+
     private void inserirCampusLocal(Map<String, Object> campus) throws SQLException {
-        String sql = """
-            INSERT OR REPLACE INTO local_campus 
-            (remote_id, nome, endereco, cidade, estado, cep, telefone, email, data_ultima_alteracao)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """;
-        
-        try (Connection conn = SQLiteConnection.getInstance().getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            
-            stmt.setObject(1, campus.get("id"));
-            stmt.setString(2, (String) campus.get("nome"));
-            stmt.setString(3, (String) campus.get("endereco"));
-            stmt.setString(4, (String) campus.get("cidade"));
-            stmt.setString(5, (String) campus.get("estado"));
-            stmt.setString(6, (String) campus.get("cep"));
-            stmt.setString(7, (String) campus.get("telefone"));
-            stmt.setString(8, (String) campus.get("email"));
-            stmt.setTimestamp(9, (Timestamp) campus.get("data_ultima_alteracao"));
-            
-            stmt.executeUpdate();
-        }
+        localStore.inserirCampusLocal(campus);
     }
-    
-    /**
-     * Insere setor no banco local
-     * @param setor Dados do setor
-     * @throws SQLException
-     */
+
     private void inserirSetorLocal(Map<String, Object> setor) throws SQLException {
-        String sql = """
-            INSERT OR REPLACE INTO local_setor 
-            (remote_id, nome, descricao, id_campus, responsavel, telefone, email, data_ultima_alteracao)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-        """;
-        
-        try (Connection conn = SQLiteConnection.getInstance().getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            
-            stmt.setObject(1, setor.get("id"));
-            stmt.setString(2, (String) setor.get("nome"));
-            stmt.setString(3, (String) setor.get("descricao"));
-            stmt.setObject(4, setor.get("id_campus"));
-            stmt.setString(5, (String) setor.get("responsavel"));
-            stmt.setString(6, (String) setor.get("telefone"));
-            stmt.setString(7, (String) setor.get("email"));
-            stmt.setTimestamp(8, (Timestamp) setor.get("data_ultima_alteracao"));
-            
-            stmt.executeUpdate();
-        }
+        localStore.inserirSetorLocal(setor);
     }
-    
-    /**
-     * Insere sala no banco local
-     * @param sala Dados da sala
-     * @throws SQLException
-     */
+
     private void inserirSalaLocal(Map<String, Object> sala) throws SQLException {
-        String sql = """
-            INSERT OR REPLACE INTO local_sala 
-            (remote_id, numero, nome, descricao, id_setor, capacidade, tipo, observacoes, data_ultima_alteracao)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """;
-        
-        try (Connection conn = SQLiteConnection.getInstance().getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            
-            stmt.setObject(1, sala.get("id"));
-            stmt.setString(2, (String) sala.get("numero"));
-            stmt.setString(3, (String) sala.get("nome"));
-            stmt.setString(4, (String) sala.get("descricao"));
-            stmt.setObject(5, sala.get("id_setor"));
-            stmt.setObject(6, sala.get("capacidade"));
-            stmt.setString(7, (String) sala.get("tipo"));
-            stmt.setString(8, (String) sala.get("observacoes"));
-            stmt.setTimestamp(9, (Timestamp) sala.get("data_ultima_alteracao"));
-            
-            stmt.executeUpdate();
-        }
+        localStore.inserirSalaLocal(sala);
     }
-    
-    /**
-     * Insere usuário no banco local
-     * @param usuario Dados do usuário
-     * @throws SQLException
-     */
+
     private void inserirUsuarioLocal(Map<String, Object> usuario) throws SQLException {
-        String sql = """
-            INSERT OR REPLACE INTO local_usuario 
-            (remote_id, nome, email, login, perfil, ativo, id_setor, telefone, data_ultima_alteracao)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """;
-        
-        try (Connection conn = SQLiteConnection.getInstance().getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            
-            stmt.setObject(1, usuario.get("id"));
-            stmt.setString(2, (String) usuario.get("nome"));
-            stmt.setString(3, (String) usuario.get("email"));
-            stmt.setString(4, (String) usuario.get("login"));
-            stmt.setString(5, (String) usuario.get("perfil"));
-            stmt.setBoolean(6, (Boolean) usuario.get("ativo"));
-            stmt.setObject(7, usuario.get("id_setor"));
-            stmt.setString(8, (String) usuario.get("telefone"));
-            stmt.setTimestamp(9, (Timestamp) usuario.get("data_ultima_alteracao"));
-            
-            stmt.executeUpdate();
-        }
+        localStore.inserirUsuarioLocal(usuario);
     }
-    
-    /**
-     * Insere coleta no banco local
-     * @param coleta Dados da coleta
-     * @throws SQLException
-     */
+
     private void inserirColetaLocal(Map<String, Object> coleta) throws SQLException {
-        String sql = """
-            INSERT OR REPLACE INTO local_coleta 
-            (remote_id, id_patrimonio, id_inventario, id_usuario, data_coleta, status, observacoes, localizacao_atual, data_ultima_alteracao)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """;
-        
-        try (Connection conn = SQLiteConnection.getInstance().getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            
-            stmt.setObject(1, coleta.get("id"));
-            stmt.setObject(2, coleta.get("id_patrimonio"));
-            stmt.setObject(3, coleta.get("id_inventario"));
-            stmt.setObject(4, coleta.get("id_usuario"));
-            
-            // Conversão segura para java.sql.Timestamp
-            Object dataColeta = coleta.get("data_coleta");
-            if (dataColeta instanceof java.util.Date) {
-                stmt.setTimestamp(5, new Timestamp(((java.util.Date) dataColeta).getTime()));
-            } else if (dataColeta instanceof Timestamp) {
-                stmt.setTimestamp(5, (Timestamp) dataColeta);
-            } else if (dataColeta instanceof String) {
-                try {
-                    stmt.setTimestamp(5, Timestamp.valueOf((String) dataColeta));
-                } catch (IllegalArgumentException e) {
-                    stmt.setTimestamp(5, new Timestamp(System.currentTimeMillis()));
-                }
-            } else {
-                stmt.setTimestamp(5, null);
-            }
-            
-            stmt.setString(6, (String) coleta.get("status"));
-            stmt.setString(7, (String) coleta.get("observacoes"));
-            stmt.setString(8, (String) coleta.get("localizacao_atual"));
-            
-            // Conversão segura para data_ultima_alteracao
-            Object dataUltimaAlteracao = coleta.get("data_ultima_alteracao");
-            if (dataUltimaAlteracao instanceof Timestamp) {
-                stmt.setTimestamp(9, (Timestamp) dataUltimaAlteracao);
-            } else if (dataUltimaAlteracao instanceof java.util.Date) {
-                stmt.setTimestamp(9, new Timestamp(((java.util.Date) dataUltimaAlteracao).getTime()));
-            } else if (dataUltimaAlteracao instanceof String) {
-                try {
-                    stmt.setTimestamp(9, Timestamp.valueOf((String) dataUltimaAlteracao));
-                } catch (IllegalArgumentException e) {
-                    stmt.setTimestamp(9, new Timestamp(System.currentTimeMillis()));
-                }
-            } else {
-                stmt.setTimestamp(9, new Timestamp(System.currentTimeMillis()));
-            }
-            
-            stmt.executeUpdate();
-        }
+        localStore.inserirColetaLocal(coleta);
     }
     
     /**
@@ -1643,16 +1198,7 @@ public class DataSynchronizer {
     }
 
     static Map<String, Object> parseJsonToMap(String json) {
-        if (json == null || json.trim().isEmpty() || "{}".equals(json.trim())) {
-            return new HashMap<>();
-        }
-        try {
-            Map<String, Object> parsed = JSON_MAPPER.readValue(json, MAP_TYPE_REF);
-            return parsed != null ? parsed : new HashMap<>();
-        } catch (Exception e) {
-            LOGGER.log(Level.WARNING, "Erro ao fazer parse do JSON: " + json, e);
-            return new HashMap<>();
-        }
+        return OfflineJsonCodec.fromJson(json);
     }
     
     // ==================== CONFIGURAÇÕES ====================

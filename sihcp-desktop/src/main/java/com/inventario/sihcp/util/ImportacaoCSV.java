@@ -6,13 +6,11 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.SQLException;
-import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 import com.inventario.sihcp.dao.PatrimonioDAO;
@@ -29,26 +27,29 @@ import com.inventario.sihcp.event.DashboardEventType;
 
 /**
  * Classe responsável pela importação de dados CSV do SUAP
- * Processa arquivos CSV exportados do sistema SUAP e importa os dados para o banco
+ * Processa arquivos CSV exportados do sistema SUAP e importa os dados para o
+ * banco
  */
 public class ImportacaoCSV {
-    
+
     /**
      * Interface para callback de progresso da importação
      */
     public interface ProgressCallback {
         void onProgress(int linhasProcessadas, String mensagem);
+
         void onError(String mensagem);
+
         void onInfo(String mensagem);
     }
-    
+
     // DAOs e resolvedor de entidades com cache compartilhado
     private final PatrimonioDAO patrimonioDAO;
     private final ImportacaoEntityResolver entityResolver;
-    
+
     // Callback para progresso
     private ProgressCallback progressCallback;
-    
+
     // Índices das colunas no CSV (baseado no cabeçalho)
     private static final int COL_NUMERO = 1;
     private static final int COL_STATUS = 2;
@@ -70,25 +71,25 @@ public class ImportacaoCSV {
     private static final int COL_MARCA = 18;
     private static final int COL_MODELO = 19;
     private static final int COL_CATEGORIA = 20;
-    
+
     private static final int MAX_COLUMNS = 21;
-    
+
     // Formatadores de data
     // Removido SimpleDateFormat - usando DateFormatUtils centralizado
-    
+
     // Contadores para relatório
     private int linhasProcessadas = 0;
     private int itensInseridos = 0;
     private int itensAtualizados = 0;
     private int erros = 0;
     private final List<String> listaErros = new ArrayList<>();
-    
+
     // OTIMIZAÇÃO: Cache de números de patrimônio existentes (numero → id)
     private Map<String, Integer> patrimoniosExistentes = new HashMap<>();
-    
+
     // Mapeamento dinâmico de colunas
     private Map<Integer, Integer> mappingConstanteParaColunaCSV = new HashMap<>();
-    
+
     /**
      * Construtor
      */
@@ -97,7 +98,7 @@ public class ImportacaoCSV {
         this.entityResolver = new ImportacaoEntityResolver(
                 this.patrimonioDAO, new ResponsavelDAO(), new SalaDAO(), new SetorDAO());
     }
-    
+
     /**
      * Importa patrimônios do arquivo CSV
      */
@@ -107,14 +108,14 @@ public class ImportacaoCSV {
     public RelatorioImportacao importarPatrimonios(String caminhoArquivo) {
         return importarPatrimonios(caminhoArquivo, null);
     }
-    
+
     /**
      * Importa patrimônios do arquivo CSV com callback de progresso
      */
     public RelatorioImportacao importarPatrimonios(String caminhoArquivo, ProgressCallback callback) {
         this.progressCallback = callback;
         resetarContadores();
-        
+
         if (progressCallback != null) {
             progressCallback.onInfo("Iniciando leitura do arquivo CSV...");
         }
@@ -131,9 +132,9 @@ public class ImportacaoCSV {
                     + entityResolver.getSalasCacheSize() + " salas, "
                     + entityResolver.getSetoresCacheSize() + " setores em memória.");
         }
-        
+
         try (Connection conn = ConnectionManager.getConnection();
-             BufferedReader reader = new BufferedReader(new FileReader(caminhoArquivo))) {
+                BufferedReader reader = new BufferedReader(new FileReader(caminhoArquivo))) {
 
             conn.setAutoCommit(false); // Transação única para todo o arquivo
 
@@ -176,16 +177,20 @@ public class ImportacaoCSV {
             String erro = "Erro ao ler arquivo CSV: " + e.getMessage();
             listaErros.add(erro);
             erros++;
-            if (progressCallback != null) progressCallback.onError(erro);
-            else System.err.println(erro);
+            if (progressCallback != null)
+                progressCallback.onError(erro);
+            else
+                System.err.println(erro);
         } catch (SQLException e) {
             String erro = "Erro de banco de dados na importação CSV: " + e.getMessage();
             listaErros.add(erro);
             erros++;
-            if (progressCallback != null) progressCallback.onError(erro);
-            else System.err.println(erro);
+            if (progressCallback != null)
+                progressCallback.onError(erro);
+            else
+                System.err.println(erro);
         }
-        
+
         // Notificar Dashboard que dados foram alterados
         DashboardEvent event = DashboardEvent.builder(DashboardEventType.PATRIMONIO_ATUALIZADO)
                 .source("ImportacaoCSV")
@@ -194,10 +199,10 @@ public class ImportacaoCSV {
                 .addMetadata("itensInseridos", itensInseridos)
                 .build();
         DashboardEventBus.getInstance().publish(event);
-        
+
         return gerarRelatorio();
     }
-    
+
     /**
      * Processa uma linha do CSV usando a conexão transacional fornecida
      */
@@ -212,7 +217,8 @@ public class ImportacaoCSV {
                 String erro = "Linha " + (linhasProcessadas + 1) + ": Número do patrimônio vazio";
                 listaErros.add(erro);
                 erros++;
-                if (progressCallback != null) progressCallback.onError(erro);
+                if (progressCallback != null)
+                    progressCallback.onError(erro);
                 return;
             }
 
@@ -225,10 +231,12 @@ public class ImportacaoCSV {
                 try {
                     patrimonioExistente = patrimonioDAO.findById(idExistente, conn);
                 } catch (SQLException e) {
-                    String erro = "Linha " + (linhasProcessadas + 1) + ": Erro ao buscar id " + idExistente + " - " + e.getMessage();
+                    String erro = "Linha " + (linhasProcessadas + 1) + ": Erro ao buscar id " + idExistente + " - "
+                            + e.getMessage();
                     listaErros.add(erro);
                     erros++;
-                    if (progressCallback != null) progressCallback.onError(erro);
+                    if (progressCallback != null)
+                        progressCallback.onError(erro);
                     return;
                 }
 
@@ -238,10 +246,12 @@ public class ImportacaoCSV {
                         patrimonioDAO.update(patrimonioExistente, conn);
                         itensAtualizados++;
                     } catch (SQLException e) {
-                        String erro = "Linha " + (linhasProcessadas + 1) + ": Erro ao atualizar '" + numeroPatrimonio + "' - " + e.getMessage();
+                        String erro = "Linha " + (linhasProcessadas + 1) + ": Erro ao atualizar '" + numeroPatrimonio
+                                + "' - " + e.getMessage();
                         listaErros.add(erro);
                         erros++;
-                        if (progressCallback != null) progressCallback.onError(erro);
+                        if (progressCallback != null)
+                            progressCallback.onError(erro);
                     }
                 }
             } else {
@@ -255,10 +265,12 @@ public class ImportacaoCSV {
                         patrimoniosExistentes.put(numeroPatrimonio, novoPatrimonio.getId());
                     }
                 } catch (SQLException e) {
-                    String erro = "Linha " + (linhasProcessadas + 1) + ": Erro ao inserir '" + numeroPatrimonio + "' - " + e.getMessage();
+                    String erro = "Linha " + (linhasProcessadas + 1) + ": Erro ao inserir '" + numeroPatrimonio + "' - "
+                            + e.getMessage();
                     listaErros.add(erro);
                     erros++;
-                    if (progressCallback != null) progressCallback.onError(erro);
+                    if (progressCallback != null)
+                        progressCallback.onError(erro);
                 }
             }
 
@@ -266,11 +278,13 @@ public class ImportacaoCSV {
             String erro = "Linha " + (linhasProcessadas + 1) + ": Erro inesperado - " + e.getMessage();
             listaErros.add(erro);
             erros++;
-            if (progressCallback != null) progressCallback.onError(erro);
-            else System.err.println(erro);
+            if (progressCallback != null)
+                progressCallback.onError(erro);
+            else
+                System.err.println(erro);
         }
     }
-    
+
     /**
      * Parseia uma linha CSV considerando campos entre aspas
      */
@@ -284,8 +298,10 @@ public class ImportacaoCSV {
             if (c == '"') {
                 dentroAspas = !dentroAspas;
             } else if (!dentroAspas) {
-                if (c == ',') countVirgula++;
-                else if (c == ';') countPontoVirgula++;
+                if (c == ',')
+                    countVirgula++;
+                else if (c == ';')
+                    countPontoVirgula++;
             }
         }
 
@@ -343,26 +359,26 @@ public class ImportacaoCSV {
         nomeNormalizadoParaConstante.put("VALOR AQUISICAO", COL_VALOR_AQUISICAO);
         nomeNormalizadoParaConstante.put("VALOR DE AQUISICAO", COL_VALOR_AQUISICAO);
         nomeNormalizadoParaConstante.put("VALOR", COL_VALOR_AQUISICAO);
-        
+
         // Novos campos: Marca, Modelo, Categoria
         nomeNormalizadoParaConstante.put("MARCA", COL_MARCA);
         nomeNormalizadoParaConstante.put("BRAND", COL_MARCA);
         nomeNormalizadoParaConstante.put("FABRICANTE", COL_MARCA);
-        
+
         nomeNormalizadoParaConstante.put("MODELO", COL_MODELO);
         nomeNormalizadoParaConstante.put("MODEL", COL_MODELO);
-        
+
         nomeNormalizadoParaConstante.put("CATEGORIA", COL_CATEGORIA);
         nomeNormalizadoParaConstante.put("CATEGORY", COL_CATEGORIA);
         nomeNormalizadoParaConstante.put("TIPO BEM", COL_CATEGORIA);
         nomeNormalizadoParaConstante.put("TIPO DO BEM", COL_CATEGORIA);
-        
+
         // Sala e Estado
         nomeNormalizadoParaConstante.put("SALA", COL_SALA);
         nomeNormalizadoParaConstante.put("LOCAL", COL_SALA);
         nomeNormalizadoParaConstante.put("AMBIENTE", COL_SALA);
         nomeNormalizadoParaConstante.put("LOCALIZACAO", COL_SALA);
-        
+
         nomeNormalizadoParaConstante.put("ESTADO CONSERVACAO", COL_ESTADO_CONSERVACAO);
         nomeNormalizadoParaConstante.put("ESTADO", COL_ESTADO_CONSERVACAO);
         nomeNormalizadoParaConstante.put("CONSERVACAO", COL_ESTADO_CONSERVACAO);
@@ -406,7 +422,7 @@ public class ImportacaoCSV {
     private String[] extrairCamposPorMapeamento(String[] camposOriginais) {
         String[] camposFinal = new String[MAX_COLUMNS];
         Arrays.fill(camposFinal, "");
-        
+
         for (Map.Entry<Integer, Integer> entry : mappingConstanteParaColunaCSV.entrySet()) {
             int constante = entry.getKey();
             int idxOrigem = entry.getValue();
@@ -416,11 +432,11 @@ public class ImportacaoCSV {
         }
         return camposFinal;
     }
-    
+
     private String truncar(String valor, int maxLen) {
         return ImportacaoPatrimonioNormalizer.truncar(valor, maxLen);
     }
-    
+
     /**
      * Preenche um objeto Patrimonio com dados da linha CSV
      */
@@ -432,21 +448,21 @@ public class ImportacaoCSV {
             patrimonio.setEd(truncar(campos[COL_ED].trim(), 20));
             patrimonio.setDescricao(campos[COL_DESCRICAO].trim()); // TEXT
             patrimonio.setRotulos(truncar(campos[COL_ROTULOS].trim(), 500));
-            
+
             // Valores monetários
             patrimonio.setValorAquisicao(parseValorMonetario(campos[COL_VALOR_AQUISICAO]));
             patrimonio.setValorDepreciado(parseValorMonetario(campos[COL_VALOR_DEPRECIADO]));
-            
+
             // Outros campos
             patrimonio.setNumeroNotaFiscal(truncar(campos[COL_NUMERO_NOTA_FISCAL].trim(), 100));
             patrimonio.setNumeroSerie(truncar(campos[COL_NUMERO_SERIE].trim(), 100));
             patrimonio.setFornecedor(truncar(campos[COL_FORNECEDOR].trim(), 255));
-            
+
             // Normalizar estado de conservação para os valores corretos do sistema
             String estadoOriginal = campos[COL_ESTADO_CONSERVACAO].trim();
             String estadoNormalizado = normalizarEstadoConservacao(estadoOriginal);
             patrimonio.setEstadoConservacao(truncar(estadoNormalizado, 50));
-            
+
             // Marca, Modelo e Categoria
             if (!campos[COL_MARCA].isEmpty()) {
                 patrimonio.setMarca(truncar(campos[COL_MARCA].trim(), 255));
@@ -457,22 +473,23 @@ public class ImportacaoCSV {
             if (!campos[COL_CATEGORIA].isEmpty()) {
                 patrimonio.setCategoria(truncar(campos[COL_CATEGORIA].trim(), 50));
             }
-            
+
             // Datas (Parsing robusto para suportar formatos com e sem hora)
             String valDataEntrada = campos[COL_DATA_ENTRADA].trim();
             String valDataCarga = campos[COL_DATA_CARGA].trim();
-            
+
             Date dataEntrada = null;
             if (!valDataEntrada.isEmpty() && !valDataEntrada.equals("-")) {
                 dataEntrada = DateFormatUtils.parseAny(valDataEntrada);
             }
-            
+
             Date dataCarga = null;
             if (!valDataCarga.isEmpty() && !valDataCarga.equals("-")) {
                 dataCarga = DateFormatUtils.parseAny(valDataCarga);
             }
-            
-            // Regra de Negócio: Se não houver data de entrada, usar a data de carga do arquivo (Data de Aquisição)
+
+            // Regra de Negócio: Se não houver data de entrada, usar a data de carga do
+            // arquivo (Data de Aquisição)
             if (dataEntrada == null && dataCarga != null) {
                 dataEntrada = dataCarga;
             }
@@ -480,28 +497,29 @@ public class ImportacaoCSV {
             if (dataEntrada != null) {
                 patrimonio.setDataEntrada(new java.sql.Date(dataEntrada.getTime()));
             }
-            
+
             if (dataCarga != null) {
                 patrimonio.setDataCarga(new java.sql.Timestamp(dataCarga.getTime()));
             }
-            
+
             // Responsável
             String valCargaAtual = campos[COL_CARGA_ATUAL];
             String nomeResponsavel = extrairNomeResponsavel(valCargaAtual);
             String setorResponsavel = campos[COL_SETOR_RESPONSAVEL].trim();
-            
-            // Fallback: se o setor estiver vazio na coluna de setor, tentar extrair do parênteses da Carga Atual
+
+            // Fallback: se o setor estiver vazio na coluna de setor, tentar extrair do
+            // parênteses da Carga Atual
             if (setorResponsavel.isEmpty() && !valCargaAtual.isEmpty()) {
                 setorResponsavel = extrairSetorDaCargaAtual(valCargaAtual);
             }
-            
+
             if (!nomeResponsavel.isEmpty()) {
                 Responsavel responsavel = obterOuCriarResponsavel(nomeResponsavel, setorResponsavel, conn);
                 if (responsavel != null) {
                     patrimonio.setIdResponsavel(responsavel.getId());
                 }
             }
-            
+
             // Sala
             String nomeSala = campos[COL_SALA].trim();
             if (!nomeSala.isEmpty()) {
@@ -510,12 +528,12 @@ public class ImportacaoCSV {
                     patrimonio.setIdSala(sala.getIdSala());
                 }
             }
-            
+
         } catch (Exception e) {
             throw new RuntimeException("Erro ao preencher patrimônio: " + e.getMessage(), e);
         }
     }
-    
+
     /**
      * Extrai o nome do responsável do campo "CARGA ATUAL"
      * Formato: "Nome do Responsavel(SIGLA SETOR)"
@@ -527,7 +545,7 @@ public class ImportacaoCSV {
     private String extrairSetorDaCargaAtual(String cargaAtual) {
         return ImportacaoPatrimonioNormalizer.extrairSetorDaCargaAtual(cargaAtual);
     }
-    
+
     /**
      * Obtém ou cria um responsável usando a conexão transacional
      */
@@ -544,7 +562,7 @@ public class ImportacaoCSV {
     private Setor obterOuCriarSetor(String nomeSetor, Connection conn) {
         return entityResolver.obterOuCriarSetor(nomeSetor, conn);
     }
-    
+
     /**
      * Converte string para BigDecimal (valor monetário)
      */
@@ -557,7 +575,7 @@ public class ImportacaoCSV {
                 estadoOriginal,
                 progressCallback != null ? progressCallback::onInfo : null);
     }
-    
+
     /**
      * Reseta os contadores
      */
@@ -586,20 +604,19 @@ public class ImportacaoCSV {
     private void preCarregarSetores() {
         entityResolver.preCarregarSetores(progressCallback != null ? progressCallback::onInfo : null);
     }
-    
+
     /**
      * Gera relatório da importação
      */
     private RelatorioImportacao gerarRelatorio() {
         return new RelatorioImportacao(
-            linhasProcessadas,
-            itensInseridos,
-            itensAtualizados,
-            erros,
-            new ArrayList<>(listaErros)
-        );
+                linhasProcessadas,
+                itensInseridos,
+                itensAtualizados,
+                erros,
+                new ArrayList<>(listaErros));
     }
-    
+
     /**
      * Classe para encapsular o relatório de importação
      */
@@ -610,9 +627,9 @@ public class ImportacaoCSV {
         private final int erros;
         private final List<String> listaErros;
         private double tempoExecucao;
-        
-        public RelatorioImportacao(int linhasProcessadas, int itensInseridos, 
-                                 int itensAtualizados, int erros, List<String> listaErros) {
+
+        public RelatorioImportacao(int linhasProcessadas, int itensInseridos,
+                int itensAtualizados, int erros, List<String> listaErros) {
             this.linhasProcessadas = linhasProcessadas;
             this.itensInseridos = itensInseridos;
             this.itensAtualizados = itensAtualizados;
@@ -620,19 +637,36 @@ public class ImportacaoCSV {
             this.listaErros = listaErros;
             this.tempoExecucao = 0.0;
         }
-        
+
         // Getters
-        public int getLinhasProcessadas() { return linhasProcessadas; }
-        public int getItensInseridos() { return itensInseridos; }
-        public int getItensAtualizados() { return itensAtualizados; }
-        public int getErros() { return erros; }
-        public List<String> getListaErros() { return listaErros; }
-        public double getTempoExecucao() { return tempoExecucao; }
-        
+        public int getLinhasProcessadas() {
+            return linhasProcessadas;
+        }
+
+        public int getItensInseridos() {
+            return itensInseridos;
+        }
+
+        public int getItensAtualizados() {
+            return itensAtualizados;
+        }
+
+        public int getErros() {
+            return erros;
+        }
+
+        public List<String> getListaErros() {
+            return listaErros;
+        }
+
+        public double getTempoExecucao() {
+            return tempoExecucao;
+        }
+
         public void setTempoExecucao(double tempoExecucao) {
             this.tempoExecucao = tempoExecucao;
         }
-        
+
         @Override
         public String toString() {
             StringBuilder sb = new StringBuilder();
@@ -641,14 +675,14 @@ public class ImportacaoCSV {
             sb.append("Itens inseridos: ").append(itensInseridos).append("\n");
             sb.append("Itens atualizados: ").append(itensAtualizados).append("\n");
             sb.append("Erros: ").append(erros).append("\n");
-            
+
             if (!listaErros.isEmpty()) {
                 sb.append("\n=== DETALHES DOS ERROS ===").append("\n");
                 for (String erro : listaErros) {
                     sb.append("- ").append(erro).append("\n");
                 }
             }
-            
+
             return sb.toString();
         }
     }
