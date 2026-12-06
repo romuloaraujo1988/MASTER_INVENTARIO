@@ -144,9 +144,6 @@ interface ApiService {
     suspend fun getDescricoesNaoColetadas(@Query("idInventario") idInventario: Int? = null): Response<ApiResponse<List<String>>>
 
     // Inventários
-    @GET("api/mobile/test/inventarios-ativos")
-    suspend fun obterInventarioAtivo(): Response<ApiResponse<Map<String, Any>>>
-    
     /**
      * Busca o inventário ativo (em andamento) do servidor
      * Usado para verificar se o inventário local está atualizado

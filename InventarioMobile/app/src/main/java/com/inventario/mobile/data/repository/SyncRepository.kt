@@ -259,7 +259,7 @@ class SyncRepository @Inject constructor(
                             nome = sala.nome,
                             idSetor = null,
                             nomeSetor = null,
-                            ativa = sala.ativa ?: true
+                            ativa = sala.ativa
                         )
                         salaDao.inserir(entity)
                     }

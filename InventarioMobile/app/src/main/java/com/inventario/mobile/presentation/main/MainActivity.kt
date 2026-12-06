@@ -715,7 +715,7 @@ class MainActivity : AppCompatActivity() {
                             val result = renovarTokenUseCase()
                             
                             result.fold(
-                                onSuccess = { loginResult ->
+                                onSuccess = { _ ->
                                     Log.d(TAG, "✅ Token renovado com sucesso!")
                                     Snackbar.make(
                                         binding.root,

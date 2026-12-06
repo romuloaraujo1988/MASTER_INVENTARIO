@@ -196,7 +196,7 @@ class DashboardRepositoryImpl @Inject constructor(
                         Result.success(emptyList())
                     }
                 } else {
-                    Result.failure(Exception(apiResponse.message ?: "Erro"))
+                    Result.failure(Exception(apiResponse.message))
                 }
             } else {
                 Result.failure(Exception("HTTP ${response.code()}"))
